@@ -19,6 +19,29 @@ struct FieldPlayerIconUI
 		nullptr;
 };
 
+/**
+ * @brief AP消費Previewの表示方法
+ */
+enum class APPreviewType
+{
+	None,
+
+	/**
+	 * @brief 攻撃・Skill・必殺技
+	 *
+	 * 半透明 + 点滅表示。
+	 */
+	RadialAction,
+
+	/**
+	 * @brief 移動先Preview
+	 *
+	 * マウスが指している移動先までの
+	 * AP消費量を表示する。
+	 */
+	Move
+};
+
 class FieldSceneUI
 {
 public:
@@ -32,6 +55,7 @@ public:
 	void Finalize();
 
 	void Update(
+		uint64_t delta,
 		GameObject* focusedPlayer);
 
 	void SetPlayers(
@@ -44,6 +68,28 @@ public:
 		bool visible);
 
 	bool IsNextTurnClicked() const;
+
+
+	//=================================================
+	// AP Preview
+	//=================================================
+	/**
+	 * @brief AP消費予定を表示
+	 *
+	 * @param cost
+	 * 消費予定AP。
+	 *
+	 * @param type
+	 * Preview表示方法。
+	 */
+	void SetAPPreview(
+		int cost,
+		APPreviewType type);
+
+	/**
+	 * @brief AP消費予定表示を解除
+	 */
+	void ClearAPPreview();
 
 private:
 
@@ -129,15 +175,6 @@ private:
 			(cost > 0)
 			? cost
 			: 0;
-	}
-
-	/**
-	 * @brief AP消費Previewを解除
-	 */
-	void ClearAPPreview()
-	{
-		m_APPreviewCost =
-			0;
 	}
 
 private:
@@ -264,4 +301,18 @@ private:
 	int
 		m_APPreviewCost =
 		0;
+	/**
+	 * @brief AP Preview種別
+	 */
+	APPreviewType
+		m_APPreviewType =
+		APPreviewType::None;
+
+	/**
+	 * @brief 点滅Animation用時間
+	 */
+	float
+		m_APPreviewTime =
+		0.0f;
+
 };

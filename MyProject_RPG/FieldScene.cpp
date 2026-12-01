@@ -22,6 +22,7 @@
 #include "PlayerControllerComponent.h"
 #include "PlayerClassComponent.h"
 #include "PlayerActionComponent.h"
+#include "CharaSoundComponent.h"
 
 // BattleŠÖŒW
 #include "TargetingSystem.h"
@@ -790,6 +791,7 @@ void FieldScene::Update(
 		//=================================================
 
 		m_FieldUI->Update(
+			delta,
 			m_FocusedPlayer);
 
 		//=================================================
@@ -1887,8 +1889,25 @@ GameObject* FieldScene::CreatePlayer(
 		audioSource->SetDistanceScaler(
 			20.0f);
 
-		audioSource->Play();
+		//audioSource->Play();
 	}
+
+	auto* sound =
+		player->AddComponent<CharaSoundComponent>();
+	std::vector<std::wstring> paths = {
+		L"Assets/Sound/SE/Œˆ’èƒ{ƒ^ƒ“‚ğ‰Ÿ‚·2.wav",
+		L"Assets/Sound/SE/Walk.wav",
+		L"Assets/Sound/SE/Battle/Œ•‚Åa‚é2.wav",
+		L"Assets/Sound/SE/Battle/Œ•‚Åa‚é2.wav",
+		L"Assets/Sound/SE/Battle/Œ•‚Åa‚é2.wav",
+		L"Assets/Sound/SE/Battle/Œ•‚Åa‚é2.wav",
+		L"Assets/Sound/SE/Battle/Œ•‚Åa‚é2.wav",
+		L"Assets/Sound/SE/Battle/Œ•‚Åa‚é2.wav",
+		L"Assets/Sound/SE/Battle/Œ•‚Åa‚é2.wav",
+		L"Assets/Sound/SE/Battle/Œ•‚Åa‚é2.wav",
+		L"Assets/Sound/SE/Battle/Œ•‚Åa‚é2.wav",
+		L"Assets/Sound/SE/Battle/Œ•‚Åa‚é2.wav" };
+	sound->SetAllSoundPath(paths);
 
 	//=================================================
 	// GridPosition
@@ -2869,6 +2888,112 @@ void FieldScene::UpdateRadialInput(
 			m_RadialMenuUI.
 				SetHighlightedAction(
 					action);
+
+			m_RadialAction =
+				action;
+
+			m_RadialMenuUI.
+				SetHighlightedAction(
+					action);
+
+			//=================================================
+			// AP Preview
+			//=================================================
+
+			if (m_FieldUI)
+			{
+				switch (action)
+				{
+					//=============================================
+					// Move
+					//=============================================
+					//
+					// Move‚Í‚±‚±‚Å‚ÍPreview‚µ‚È‚¢B
+					//
+					// ÀÛ‚É‰½ƒ}ƒXˆÚ“®‚·‚é‚©Œˆ‚Ü‚Á‚Ä‚©‚ç
+					// TargetSelection‘¤‚Å•\¦‚·‚éB
+					//=============================================
+
+				case PlayerActionType::Move:
+
+					m_FieldUI->
+						ClearAPPreview();
+
+					break;
+
+					//=============================================
+					// Normal Attack
+					//=============================================
+
+				case PlayerActionType::NormalAttack:
+
+					m_FieldUI->
+						SetAPPreview(
+							1, // © ÀÛ‚ÌUŒ‚AP Cost‚Ö’uŠ·
+							APPreviewType::RadialAction);
+
+					break;
+
+					//=============================================
+					// Skill 1
+					//=============================================
+
+				case PlayerActionType::Skill1:
+
+					m_FieldUI->
+						SetAPPreview(
+							2, // © ÀÛ‚ÌCost‚Ö’uŠ·
+							APPreviewType::RadialAction);
+
+					break;
+
+					//=============================================
+					// Skill 2
+					//=============================================
+
+				case PlayerActionType::Skill2:
+
+					m_FieldUI->
+						SetAPPreview(
+							3, // © ÀÛ‚ÌCost‚Ö’uŠ·
+							APPreviewType::RadialAction);
+
+					break;
+
+					//=============================================
+					// Ultimate
+					//=============================================
+
+				case PlayerActionType::Ultimate:
+
+					m_FieldUI->
+						SetAPPreview(
+							4, // © ÀÛ‚ÌCost‚Ö’uŠ·
+							APPreviewType::RadialAction);
+
+					break;
+
+					//=============================================
+					// Item
+					//=============================================
+
+				case PlayerActionType::Item:
+
+					// Item‚ÌAPd—l‚Í–¢Šm’è‚È‚Ì‚ÅA
+					// Œ»’iŠK‚Å‚ÍPreview‚µ‚È‚¢B
+					m_FieldUI->
+						ClearAPPreview();
+
+					break;
+
+				default:
+
+					m_FieldUI->
+						ClearAPPreview();
+
+					break;
+				}
+			}
 		}
 		else
 		{
@@ -2877,6 +3002,13 @@ void FieldScene::UpdateRadialInput(
 
 			m_RadialMenuUI.
 				ClearHighlight();
+
+			// AP Preview‚à‰ğœB
+			if (m_FieldUI)
+			{
+				m_FieldUI->
+					ClearAPPreview();
+			}
 		}
 	}
 
@@ -2921,6 +3053,16 @@ void FieldScene::OpenRadialMenu()
 	m_HasRadialAction =
 		false;
 
+	//=================================================
+	// AP Preview Reset
+	//=================================================
+
+	if (m_FieldUI)
+	{
+		m_FieldUI->
+			ClearAPPreview();
+	}
+
 	m_RadialMenuUI.
 		SetCenter(
 			m_RadialOriginX,
@@ -2936,10 +3078,6 @@ void FieldScene::OpenRadialMenu()
 
 void FieldScene::CloseRadialMenu()
 {
-	//=================================================
-	// Radial UI‚ğ•Â‚¶‚é
-	//=================================================
-
 	m_RadialMenuUI.
 		SetVisible(
 			false);
@@ -2948,8 +3086,14 @@ void FieldScene::CloseRadialMenu()
 		ClearHighlight();
 
 	//=================================================
-	// Radial“ü—Íó‘Ô‚ğReset
+	// AP Preview Reset
 	//=================================================
+
+	if (m_FieldUI)
+	{
+		m_FieldUI->
+			ClearAPPreview();
+	}
 
 	m_RadialPressActive =
 		false;
@@ -2960,7 +3104,6 @@ void FieldScene::CloseRadialMenu()
 	m_HasRadialAction =
 		false;
 
-	// RadialMenuó‘Ô‚È‚ç’Êíó‘Ô‚Ö–ß‚·B
 	if (m_PlayerInputMode ==
 		PlayerInputMode::RadialMenu)
 	{

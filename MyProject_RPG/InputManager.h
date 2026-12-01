@@ -18,7 +18,7 @@
   *
   * @details
   * Win32 Virtual-Key Codeと対応させる。
-  * 必要なキーは今後追加可能。
+  * 必要なキーは今後追加
   */
 enum class KeyCode : uint16_t
 {

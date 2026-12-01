@@ -13,6 +13,7 @@ class TextureResource;
  * @brief リソース管理クラス
  * @details 同じパスのリソースが既に読み込まれている場合、
  * 			再度読み込まずに既存のリソースを返す
+ *			各場所でResourceを使用する場合は必ずLoadで呼び出すこと
  */
 
 class ResourceManager : private NonCopyable
@@ -118,4 +119,7 @@ public:
 
 };
 
+/**
+ * @brief ResourceManager簡易アクセス
+ */
 #define RESOURCE_MANAGER ResourceManager::GetInstance()

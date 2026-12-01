@@ -3,6 +3,9 @@
 #include "Renderer.h"
 #include <filesystem>
 
+//=================================================
+// ライフサイクル
+//=================================================
 void ResourceManager::Initialize()
 {
 	// 初期化処理は特に必要なし
@@ -18,6 +21,9 @@ void ResourceManager::Finalize()
 	ClearTextures();
 }
 
+//=================================================
+// ModelData関係
+//=================================================
 std::shared_ptr<ModelData> ResourceManager::LoadModel(
 	const std::string& filePath)
 {
@@ -102,6 +108,9 @@ void ResourceManager::ClearModels()
 	m_ModelDataMap.clear();
 }
 
+//=================================================
+// Texture関係
+//=================================================
 std::shared_ptr<Texture>
 ResourceManager::LoadTexture(
 	const std::string& filePath)

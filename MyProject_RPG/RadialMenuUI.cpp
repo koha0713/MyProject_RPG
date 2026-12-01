@@ -75,7 +75,7 @@ void RadialMenuUI::CreateActionTexts()
 			"RadialAttack",
 			L"　攻撃　");
 
-	/*
+	
 	m_Skill1Text =
 		CreateText(
 			"RadialSkill1",
@@ -95,7 +95,7 @@ void RadialMenuUI::CreateActionTexts()
 		CreateText(
 			"RadialItem",
 			L"アイテム");
-	*/
+	
 	m_CenterText =
 		CreateText(
 			"RadialCenter",

@@ -200,6 +200,10 @@ private:
 	 */
 	void UpdateTargetSelection();
 
+	int CalculateMoveAPCost(
+		const GridPosition& start,
+		const GridPosition& goal);
+
 	/**
 	 * @brief MouseˆÊ’u‚©‚çGrid‚ðŽæ“¾
 	 *

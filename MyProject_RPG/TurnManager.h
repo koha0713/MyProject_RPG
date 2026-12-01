@@ -11,17 +11,16 @@
   * @brief 現在のTurn Phase
   *
   * @details
-  * TurnManagerは、
-  * 「誰が現在行動できるPhaseか」
-  * のみを管理する。
-  *
-  * Player個人のAPや行動状態は管理しない。
+  *		TurnManagerは、
+  *		「誰が現在行動できるPhaseか」
+  *		のみを管理する。
+  *		Player個人のAPや行動状態は管理しない！
   */
 enum class TurnPhase : uint8_t
 {
 	Player,
-
 	Enemy
+	// NPC
 };
 
 /**
@@ -44,6 +43,9 @@ enum class TurnPhase : uint8_t
  * ・Enemy個別の行動状態
  *
  * これらは各Component / Scene側で管理する。
+ * 
+ * これ以上の責務を持たせるかは悩み中
+ * 
  */
 class TurnManager
 {
@@ -53,9 +55,9 @@ public:
 
 	~TurnManager() = default;
 
-	//=================================================
-	// Lifecycle
-	//=================================================
+	//====================
+	// ライフサイクル
+	//====================
 
 	/**
 	 * @brief TurnManager初期化

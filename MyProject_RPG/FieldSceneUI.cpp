@@ -1525,8 +1525,27 @@ GameObject* FieldSceneUI::CreateText(
 // Update
 //=====================================================
 void FieldSceneUI::Update(
+	uint64_t delta,
 	GameObject* focusedPlayer)
 {
+	//=================================================
+	// AP Preview Animation
+	//=================================================
+
+	const float deltaSeconds =
+		static_cast<float>(delta) /
+		1000000.0f;
+
+	m_APPreviewTime +=
+		deltaSeconds;
+
+	// 値が大きくなり続けないよう適当にReset。
+	if (m_APPreviewTime >= 1000.0f)
+	{
+		m_APPreviewTime =
+			0.0f;
+	}
+
 	//=================================================
 	// Reset Frame Event
 	//=================================================
@@ -1980,6 +1999,45 @@ bool FieldSceneUI::IsNextTurnClicked() const
 	return button->IsClicked();
 }
 
+void FieldSceneUI::SetAPPreview(
+	int cost,
+	APPreviewType type)
+{
+	if (cost <= 0)
+	{
+		ClearAPPreview();
+
+		return;
+	}
+
+	// Preview内容が変わった場合は
+	// 点滅Animationを最初から開始する。
+	if (m_APPreviewCost != cost ||
+		m_APPreviewType != type)
+	{
+		m_APPreviewTime =
+			0.0f;
+	}
+
+	m_APPreviewCost =
+		cost;
+
+	m_APPreviewType =
+		type;
+}
+
+void FieldSceneUI::ClearAPPreview()
+{
+	m_APPreviewCost =
+		0;
+
+	m_APPreviewType =
+		APPreviewType::None;
+
+	m_APPreviewTime =
+		0.0f;
+}
+
 //=====================================================
 // Player HUD
 //=====================================================
@@ -2299,52 +2357,12 @@ void FieldSceneUI::UpdatePlayerHUD(
 void FieldSceneUI::UpdateAPDisplay(
 	int currentAP)
 {
-	//=================================================
-	// AP Label
-	//=================================================
-
-	if (m_APText)
-	{
-		auto* rect =
-			m_APText->
-			GetComponent<
-			UIRectComponent>();
-
-		if (rect)
-		{
-			rect->SetPosition(
-				GetPlayerInfoX(),
-				m_PlayerHUDY +
-				PLAYER_AP_OFFSET_Y);
-
-			rect->SetSize(
-				30.0f,
-				20.0f);
-		}
-
-		// AP文字を使用しない場合は
-		// このHideObject()をそのまま残す。
-		HideObject(
-			m_APText);
-	}
-
-	//=================================================
-	// AP State Calculation
-	//=================================================
-	//
-	// 例:
-	//
-	// 最大AP = 6
-	// 現在AP = 4
-	//
-	// [0][1][2][3][4][5]
-	//  ×  ×  ◆  ◆  ◆  ◆
-	//
-	// 左2個が既に消費されたAP。
-	//=================================================
-
 	const int maxAP =
 		AP_ICON_COUNT;
+
+	//=================================================
+	// Current AP Clamp
+	//=================================================
 
 	const int safeCurrentAP =
 		(currentAP < 0)
@@ -2353,35 +2371,75 @@ void FieldSceneUI::UpdateAPDisplay(
 		? maxAP
 		: currentAP;
 
-	/**
-	 * @brief 左側から何個消費済みか
-	 */
+	//=================================================
+	// Consumed AP
+	//=================================================
+	//
+	// 左から消えていく。
+	//
+	// 最大6 / 現在4なら、
+	//
+	// [×][×][○][○][○][○]
+	//
+	//=================================================
+
 	const int consumedCount =
 		maxAP -
 		safeCurrentAP;
 
-	/**
-	 * @brief Preview可能なAP数
-	 *
-	 * 現在APより多くPreviewしない。
-	 */
-	const int previewCount =
-		(m_APPreviewCost < safeCurrentAP)
-		? m_APPreviewCost
-		: safeCurrentAP;
+	//=================================================
+	// Preview AP
+	//=================================================
 
-	/**
-	 * @brief Preview終了Index
-	 *
-	 * [consumedCount, previewEnd)
-	 * が消費予定AP。
-	 */
+	int previewCount =
+		m_APPreviewCost;
+
+	// 現在AP以上はPreviewしない。
+	if (previewCount >
+		safeCurrentAP)
+	{
+		previewCount =
+			safeCurrentAP;
+	}
+
+	if (previewCount < 0)
+	{
+		previewCount =
+			0;
+	}
+
 	const int previewEnd =
 		consumedCount +
 		previewCount;
 
 	//=================================================
-	// AP Icons
+	// Blink
+	//=================================================
+	//
+	// 1秒に約2回程度明滅。
+	//
+	// alpha:
+	// 0.30 ～ 0.80
+	//
+	//=================================================
+
+	const float blink =
+		(
+			sinf(
+				m_APPreviewTime *
+				8.0f
+			) +
+			1.0f
+			) *
+		0.5f;
+
+	const float blinkAlpha =
+		0.30f +
+		blink *
+		0.50f;
+
+	//=================================================
+	// Icons
 	//=================================================
 
 	for (size_t i = 0;
@@ -2415,18 +2473,14 @@ void FieldSceneUI::UpdateAPDisplay(
 		const int index =
 			static_cast<int>(i);
 
-		//=============================================
-		// ① Consumed AP
-		//=============================================
-		//
-		// 既に消費したAP。
-		//
-		// 完全に見えない状態にする。
-		//=============================================
+		//=================================================
+		// ① 消費済み
+		//=================================================
 
 		if (index <
 			consumedCount)
 		{
+			// 完全非表示
 			rect->SetSize(
 				0.0f,
 				0.0f);
@@ -2434,33 +2488,85 @@ void FieldSceneUI::UpdateAPDisplay(
 			continue;
 		}
 
-		//=============================================
-		// ② Preview AP
-		//=============================================
+		//=================================================
+		// ② 消費予定AP
+		//=================================================
 
 		const bool preview =
-			m_APPreviewCost > 0 &&
+			m_APPreviewType !=
+			APPreviewType::None &&
 			index >= consumedCount &&
 			index < previewEnd;
 
 		if (preview)
 		{
-			//=========================================
-			// Preview Size
-			//=========================================
-			//
-			// 通常より少し大きくして
-			// 消費予定であることを強調する。
-			//=========================================
+			//=============================================
+			// Preview Visual
+			//=============================================
 
-			const float previewScale =
-				1.20f;
+			float previewScale =
+				1.0f;
+
+			float previewAlpha =
+				1.0f;
+
+			switch (m_APPreviewType)
+			{
+			case APPreviewType::RadialAction:
+
+				//=========================================
+				// 攻撃 / Skill / 必殺技
+				//=========================================
+				//
+				// ラジアルメニュー上で選択候補になっている間、
+				// 点滅 + 拡大で強調する。
+				//=========================================
+
+				previewScale =
+					1.15f;
+
+				previewAlpha =
+					blinkAlpha;
+
+				break;
+
+			case APPreviewType::Move:
+
+				//=========================================
+				// 移動
+				//=========================================
+				//
+				// 移動先マスへ実際に移動した場合に
+				// 消費されるAPをPreviewする。
+				//
+				// Mouse移動に応じて頻繁に変化するため、
+				// 点滅は使用せず、
+				// 半透明 + 軽い拡大だけにする。
+				//=========================================
+
+				previewScale =
+					1.10f;
+
+				previewAlpha =
+					0.50f;
+
+				break;
+
+			default:
+
+				break;
+			}
+
+			//=============================================
+			// Size
+			//=============================================
 
 			const float previewSize =
 				AP_ICON_SIZE *
 				previewScale;
 
-			// 拡大しても中心が大きくズレないよう補正。
+			// 拡大時に中心位置がずれないよう、
+			// サイズ増加分の半分だけ左上へ補正する。
 			const float sizeOffset =
 				(
 					previewSize -
@@ -2482,31 +2588,23 @@ void FieldSceneUI::UpdateAPDisplay(
 				previewSize,
 				previewSize);
 
-			//=========================================
-			// Preview Color
-			//=========================================
-			//
-			// 半透明にして
-			// 「まだ消費されてはいない」
-			// ことを表現する。
-			//=========================================
+			//=============================================
+			// Alpha
+			//=============================================
 
 			image->SetColor(
 				Color(
 					1.0f,
 					1.0f,
 					1.0f,
-					0.45f));
+					previewAlpha));
 
 			continue;
 		}
 
-		//=============================================
-		// ③ Remaining AP
-		//=============================================
-		//
-		// 通常使用可能なAP。
-		//=============================================
+		//=================================================
+		// ③ 残存AP
+		//=================================================
 
 		rect->SetPosition(
 			GetAPIconStartX() +

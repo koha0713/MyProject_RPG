@@ -16,7 +16,6 @@ class QuestManager :
 	private NonCopyable
 {
 public:
-
 	static QuestManager& GetInstance()
 	{
 		static QuestManager instance;
@@ -25,8 +24,10 @@ public:
 	}
 
 	//====================
-	// Lifecycle
+	// ライフサイクル
 	//====================
+	QuestManager() = default;
+	~QuestManager() = default;
 
 	void Initialize()
 	{
@@ -39,9 +40,14 @@ public:
 	}
 
 	//====================
-	// Quest
+	// クエスト管理
 	//====================
 
+	/**
+	 * @brief クエストを追加
+	 * @param quest 追加するクエスト情報
+	 * @return 追加されたクエストの参照
+	 */
 	Quest& AddQuest(
 		const Quest& quest)
 	{
@@ -50,38 +56,46 @@ public:
 
 		return m_Quests.back();
 	}
-
+	
+	/**
+	 * @brief 敵を倒したことを通知
+	 * @details
+	 *	Scene側などから敵を倒したタイミングで呼び出す
+	 *	受注中のQuestで対象のものがあれば進行度を加算
+	 */
 	void NotifyEnemyKilled();
 
+	//====================
+	// クエスト取得
+	//====================
+	/**
+	 * @brief 現在報告可能なQuestを取得する
+	 * @return 報告可能Quest一覧
+	 */
 	std::vector<Quest*>
 		GetReportableQuests();
 
 	/**
 	 * @brief 現在受注可能なQuestを取得する
-	 *
-	 * @details
-	 * Inactive状態のQuestのみを返す。
-	 *
 	 * @return 受注可能Quest一覧
 	 */
 	std::vector<Quest*>
 		GetAcceptableQuests();
 
+	/**
+	 * @brief 全Questを取得する
+	 * @return 全Quest一覧
+	 */
 	const std::vector<Quest>&
 		GetQuests() const
 	{
 		return m_Quests;
 	}
 
-
-
 private:
-
-	QuestManager() = default;
-	~QuestManager() = default;
-
-private:
-
+	//====================
+	// メンバ変数
+	//====================
 	std::vector<Quest>
 		m_Quests;
 };

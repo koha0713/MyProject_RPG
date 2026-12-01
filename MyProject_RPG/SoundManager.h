@@ -30,11 +30,8 @@ using Microsoft::WRL::ComPtr;
  * @brief Sound Manager
  *
  * @details
- * XAudio2の初期化、音声Resource、
- * SourceVoiceの再生状態を一元管理する。
- *
- * 将来的にX3DAudioを追加し、
- * 3D Soundへ拡張する。
+ *	XAudio2の初期化、音声Resource、
+ *	SourceVoiceの再生状態を一元管理する。
  */
 class SoundManager :
 	public NonCopyable
@@ -49,8 +46,10 @@ public:
 	}
 
 	//====================
-	// Lifecycle
+	// ライフサイクル
 	//====================
+	SoundManager() = default;
+	~SoundManager() = default;
 
 	bool Initialize();
 
@@ -65,7 +64,7 @@ public:
 	void Update();
 
 	//====================
-	// Resource
+	// リソース
 	//====================
 
 	/**
@@ -79,7 +78,7 @@ public:
 			const std::wstring& filePath);
 
 	//====================
-	// Playback
+	// 再生
 	//====================
 
 	/**
@@ -128,7 +127,7 @@ public:
 		SoundHandle handle) const;
 
 	//====================
-	// Volume
+	// ボリューム
 	//====================
 
 	/**
@@ -162,6 +161,9 @@ public:
 		return m_MasterVolume;
 	}
 
+	//====================
+	// 3D Audio
+	//====================
 	/**
 	 * @brief 3D Audio Listenerを設定
 	 *
@@ -182,10 +184,10 @@ public:
 		const Vector3& position);
 
 private:
-
-	SoundManager() = default;
-	~SoundManager() = default;
-
+	
+	//====================
+	// Playing Sound
+	//====================
 	/**
 	 * @brief 再生中Sound Instance
 	 */

@@ -438,6 +438,9 @@
     <ClInclude Include="VisibilityTexture.h">
       <Filter>ソース ファイル\System\Map\Visibility</Filter>
     </ClInclude>
+    <ClInclude Include="CharaSoundComponent.h">
+      <Filter>ソース ファイル\Component\Chara</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="Main.cpp">
@@ -646,6 +649,9 @@
     </ClCompile>
     <ClCompile Include="VisibilityTexture.cpp">
       <Filter>ソース ファイル\System\Map\Visibility</Filter>
+    </ClCompile>
+    <ClCompile Include="CharaSoundComponent.cpp">
+      <Filter>ソース ファイル\Component\Chara</Filter>
     </ClCompile>
   </ItemGroup>
   <ItemGroup>

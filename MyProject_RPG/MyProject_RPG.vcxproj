@@ -147,6 +147,7 @@
     <ClInclude Include="CharacterStatusComponent.h" />
     <ClInclude Include="CharaMapData.h" />
     <ClInclude Include="CharaMapLoader.h" />
+    <ClInclude Include="CharaSoundComponent.h" />
     <ClInclude Include="ClericClassComponent.h" />
     <ClInclude Include="CommonType.h" />
     <ClInclude Include="Component.h" />
@@ -258,6 +259,7 @@
     <ClCompile Include="CharacterAnimationComponent.cpp" />
     <ClCompile Include="CharacterStatusComponent.cpp" />
     <ClCompile Include="CharaMapLoader.cpp" />
+    <ClCompile Include="CharaSoundComponent.cpp" />
     <ClCompile Include="EffectSystem.cpp" />
     <ClCompile Include="EnemyAIComponent.cpp" />
     <ClCompile Include="FieldExitComponent.cpp" />
