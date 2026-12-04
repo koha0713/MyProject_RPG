@@ -2187,15 +2187,11 @@ GameObject* FieldScene::CreateEnemy(
 	if (model)
 	{
 		model->SetModel(
-			"Assets/Models/Character/Player/Ranger.fbx");
+			"Assets/Models/Enemy/Alien.fbx");
 
 		model->SetTexture(
 			0,
-			"Assets/Models/Character/Player/Ranger_Texture.png");
-
-		model->SetTexture(
-			1,
-			"Assets/Models/Character/Player/Ranger_Bow_Texture.png");
+			"Assets/Models/Enemy/Atlas_Monsters.png");
 
 		model->PlayAnimation(
 			AnimationID::Idle,
