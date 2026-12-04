@@ -71,6 +71,11 @@ RangerClassComponent::GetActionDefinition(
 
 	switch (type)
 	{
+	case PlayerActionType::Move:
+	{
+		definition.Mobility = MoveMobility::High;
+		break;
+	}
 	case PlayerActionType::NormalAttack:
 	{
 		definition.Enabled = true;

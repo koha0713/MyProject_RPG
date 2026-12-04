@@ -1,12 +1,13 @@
 #pragma once
 
 #include <vector>
+#include <cstddef>
 
 class GameObject;
 class GameObjectManager;
 
 /**
- * @brief Player一覧の1要素
+ * @brief Player一覧の要素
  */
 struct FieldPlayerIconUI
 {
@@ -42,10 +43,16 @@ enum class APPreviewType
 	Move
 };
 
+
+/**
+ * @brief フィールドシーンのUIを管理するクラス
+ */
 class FieldSceneUI
 {
 public:
-
+	//====================
+	// ライフサイクル
+	//====================
 	FieldSceneUI() = default;
 	~FieldSceneUI() = default;
 
@@ -57,6 +64,10 @@ public:
 	void Update(
 		uint64_t delta,
 		GameObject* focusedPlayer);
+
+	//====================
+	// 
+	//====================
 
 	void SetPlayers(
 		const std::vector<GameObject*>& players);
@@ -90,6 +101,9 @@ public:
 	 * @brief AP消費予定表示を解除
 	 */
 	void ClearAPPreview();
+
+	// このフレームで確定したステータスを詳細HUDへ反映する。
+	void RefreshPlayerHUD(GameObject* focusedPlayer);
 
 private:
 
@@ -138,9 +152,11 @@ private:
 
 	/**
 	 * @brief AP表示更新
+	 * @param currentAP 現在のAP
+	 * @param max 最大AP
 	 */
 	void UpdateAPDisplay(
-		int currentAP);
+		int currentAP, int max);
 
 	void HidePlayerHUD();
 

@@ -87,9 +87,13 @@ private:
 
 	void CheckPlayerTurnEnd();
 
+	// 味方の選択を解除し、敵ターンを開始する。
+	void EndPlayerPhase();
+
 	void UpdateNextTurnButton();
 
-	bool CheckNextTurnButtonClick();
+	// 現在の入力状態からAP予告を決め、詳細HUDへ反映する。
+	void RefreshPlayerHUD();
 
 	//=================================================
 	// Enemy Turn Sequence

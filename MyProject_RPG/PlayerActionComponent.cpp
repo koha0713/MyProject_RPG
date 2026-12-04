@@ -133,21 +133,46 @@ bool PlayerActionComponent::CanPayCost(
 //=====================================================
 // Can Use Action
 //=====================================================
-bool PlayerActionComponent::CanUseAction(
-	PlayerActionType type) const
+bool PlayerActionComponent::CanUseAction(PlayerActionType type) const
 {
-	const PlayerActionDefinition definition =
-		GetActionDefinition(
-			type);
-
-	// 未実装・使用禁止Action。
-	if (!definition.Enabled)
+	const auto* status = GetStatus();
+	if (!status || status->IsDead() || status->GetAP() <= 0)
 	{
 		return false;
 	}
 
-	return CanPayCost(
-		definition.Cost);
+	// 移動先が未確定の段階では、1歩以上移動できるかを確認する。
+	if (type == PlayerActionType::Move)
+	{
+		return GetMoveStepBudget() > 0;
+	}
+
+	const auto definition = GetActionDefinition(type);
+	return definition.Enabled && CanPayCost(definition.Cost);
+}
+
+int PlayerActionComponent::GetMoveStepBudget() const
+{
+	const auto* status = GetStatus();
+	if (!status || status->IsDead() || status->GetAP() <= 0)
+	{
+		return 0;
+	}
+
+	const auto definition = GetActionDefinition(PlayerActionType::Move);
+	if (!definition.Enabled || !status->CanConsumeMP(definition.Cost.MP))
+	{
+		return 0;
+	}
+
+	// 残りAPに収まる最大歩数を求め、青い移動範囲にも使う。
+	const auto budgetUnits = std::int64_t{ status->GetAP() } *MoveAP::UnitsPerAP;
+	const int unitsPerStep = MoveAP::GetUnitsPerStep(definition.Mobility);
+	const auto stepBudget = budgetUnits / unitsPerStep;
+
+	return static_cast<int>((std::min)(
+		stepBudget,
+		std::int64_t{ (std::numeric_limits<int>::max)() }));
 }
 
 //=====================================================
@@ -212,20 +237,15 @@ bool PlayerActionComponent::ConsumeCost(
 //=====================================================
 // Consume Action Cost
 //=====================================================
-bool PlayerActionComponent::ConsumeActionCost(
-	PlayerActionType type)
+bool PlayerActionComponent::ConsumeActionCost(PlayerActionType type)
 {
-	const PlayerActionDefinition definition =
-		GetActionDefinition(
-			type);
-
-	if (!definition.Enabled)
+	// Moveは経路から確定したCostをConsumeCost()へ渡す。
+	if (type == PlayerActionType::Move || !CanUseAction(type))
 	{
 		return false;
 	}
 
-	return ConsumeCost(
-		definition.Cost);
+	return ConsumeCost(GetActionDefinition(type).Cost);
 }
 
 //=====================================================

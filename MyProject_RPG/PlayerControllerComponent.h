@@ -133,6 +133,10 @@ public:
 	bool RequestMoveTo(
 		const GridPosition& destination);
 
+	// 移動可能なら消費予定APを返す。経路やAPは変更しない。
+	bool TryGetMovePreviewAP(
+		const GridPosition& destination, int& outAP) const;
+
 	//=================================================
 	// Attack
 	//=================================================
@@ -180,7 +184,8 @@ public:
 	{
 		return
 			m_ActionState ==
-			PlayerActionState::Idle;
+			PlayerActionState::Idle &&
+			!m_IsSkillExecuting;
 	}
 
 	/**
@@ -230,6 +235,15 @@ private:
 	 */
 	bool BeginMove(
 		const std::vector<GridPosition>& path);
+
+	// 検証済みの移動経路と、その経路の支払いコスト。
+	struct MovePlan
+	{
+		std::vector<GridPosition> Path;
+		PlayerActionCost Cost{};
+	};
+
+	bool TryBuildMovePlan(const GridPosition& destination, MovePlan& outPlan) const;
 
 	//=================================================
 	// Component Access

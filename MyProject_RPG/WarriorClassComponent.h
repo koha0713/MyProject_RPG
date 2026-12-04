@@ -67,6 +67,11 @@ WarriorClassComponent::GetActionDefinition(
 
 	switch (type)
 	{
+	case PlayerActionType::Move:
+	{
+		definition.Mobility = MoveMobility::Low;
+		break;
+	}
 	case PlayerActionType::NormalAttack:
 	{
 		definition.Cost.AP =

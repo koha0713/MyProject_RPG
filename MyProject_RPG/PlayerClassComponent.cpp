@@ -329,28 +329,10 @@ PlayerClassComponent::GetActionDefinition(
 	{
 	case PlayerActionType::Move:
 	{
-		definition.Type =
-			PlayerActionType::Move;
-
-		definition.Enabled =
-			true;
-
-		definition.Cost.AP =
-			2;
-
-		definition.Cost.MP =
-			0;
-
-		//=================================================
-		// MoveはGridを選択するAction
-		//=================================================
-
-		definition.TargetMode =
-			TargetingMode::Grid;
-
+		// 例: このクラスを高機動にする。
+		definition.Mobility = MoveMobility::High;
 		break;
 	}
-
 	case PlayerActionType::NormalAttack:
 	{
 		// 派生Class側で設定する。

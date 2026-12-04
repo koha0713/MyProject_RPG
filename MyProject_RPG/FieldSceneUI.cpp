@@ -15,6 +15,7 @@
 #endif
 
 #include <string>
+#include <algorithm>
 #include <Windows.h>
 
 namespace
@@ -2038,6 +2039,18 @@ void FieldSceneUI::ClearAPPreview()
 		0.0f;
 }
 
+void FieldSceneUI::RefreshPlayerHUD(GameObject* focusedPlayer)
+{
+	// 表示するキャラがいなければ詳細パネルを隠す。
+	if (!focusedPlayer || focusedPlayer->IsDestroy())
+	{
+		HidePlayerHUD();
+		return;
+	}
+
+	UpdatePlayerHUD(focusedPlayer);
+}
+
 //=====================================================
 // Player HUD
 //=====================================================
@@ -2340,11 +2353,10 @@ void FieldSceneUI::UpdatePlayerHUD(
 	// AP
 	//=================================================
 
-	const int ap =
-		status->GetAP();
-
-	UpdateAPDisplay(
-		ap);
+	// 現在APと最大APを読む
+	const int ap = status->GetAP();
+	UpdateAPDisplay(ap, status->GetMaxAP());
+	SetPlayerHUDDarkened(ap <= 0);
 
 	//=================================================
 	// Out Of AP
@@ -2354,63 +2366,19 @@ void FieldSceneUI::UpdatePlayerHUD(
 		ap <= 0);
 }
 
-void FieldSceneUI::UpdateAPDisplay(
-	int currentAP)
+void FieldSceneUI::UpdateAPDisplay(int currentAP, int maxAP)
 {
-	const int maxAP =
-		AP_ICON_COUNT;
+	const int iconCapacity = static_cast<int>(m_APIcons.size());
+	const int safeMaxAP = (std::max)(0, maxAP);
+	const int safeCurrentAP = (std::clamp)(currentAP, 0, safeMaxAP);
 
-	//=================================================
-	// Current AP Clamp
-	//=================================================
-
-	const int safeCurrentAP =
-		(currentAP < 0)
-		? 0
-		: (currentAP > maxAP)
-		? maxAP
-		: currentAP;
-
-	//=================================================
-	// Consumed AP
-	//=================================================
-	//
-	// 左から消えていく。
-	//
-	// 最大6 / 現在4なら、
-	//
-	// [×][×][○][○][○][○]
-	//
-	//=================================================
-
-	const int consumedCount =
-		maxAP -
-		safeCurrentAP;
-
-	//=================================================
-	// Preview AP
-	//=================================================
-
-	int previewCount =
-		m_APPreviewCost;
-
-	// 現在AP以上はPreviewしない。
-	if (previewCount >
-		safeCurrentAP)
-	{
-		previewCount =
-			safeCurrentAP;
-	}
-
-	if (previewCount < 0)
-	{
-		previewCount =
-			0;
-	}
-
-	const int previewEnd =
-		consumedCount +
-		previewCount;
+	// アイコン容量を超える場合も、表示上の残りAPを範囲内に収める。
+	const int visibleMaxAP = (std::min)(safeMaxAP, iconCapacity);
+	const int visibleCurrentAP = (std::min)(safeCurrentAP, visibleMaxAP);
+	const int consumedCount = visibleMaxAP - visibleCurrentAP;
+	const int previewCount = (std::clamp)(
+		m_APPreviewCost, 0, visibleCurrentAP);
+	const int previewEnd = consumedCount + previewCount;
 
 	//=================================================
 	// Blink
@@ -2477,14 +2445,10 @@ void FieldSceneUI::UpdateAPDisplay(
 		// ① 消費済み
 		//=================================================
 
-		if (index <
-			consumedCount)
+		// 消費済みの枠と、キャラの最大APを超える枠を隠す。
+		if (index < consumedCount || index >= visibleMaxAP)
 		{
-			// 完全非表示
-			rect->SetSize(
-				0.0f,
-				0.0f);
-
+			rect->SetSize(0.0f, 0.0f);
 			continue;
 		}
 

@@ -871,26 +871,6 @@ void FieldScene::Update(
 	}
 
 	//=====================================
-	// NextTurn Button
-	//=====================================
-
-	if (CheckNextTurnButtonClick())
-	{
-		// Action中の手動Turn終了は禁止。
-		if (AreAllPlayerActionsFinished())
-		{
-
-			// Player操作状態もResetする。
-			CancelPlayerActionSelection();
-
-			m_TurnManager.
-				EndPlayerTurn();
-
-			BeginEnemyTurnSequence();
-		}
-	}
-
-	//=====================================
 	// PlayerTurn中の処理
 	//=====================================
 
@@ -930,6 +910,9 @@ void FieldScene::Update(
 	//=====================================
 
 	CheckPlayerTurnEnd();
+
+	// 行動の消費とターン開始時の回復を、同じフレームのHUDに反映する。
+	RefreshPlayerHUD();
 
 	//=====================================
 	// 帰還判定
@@ -1177,9 +1160,9 @@ void FieldScene::Draw(uint64_t delta)
 
 					case PlayerActionType::Move:
 					{
+						// 行動力から、現在のクラスが移動できる最大歩数を取得する。
 						const int moveRangeDistance =
-							status->
-							CalculateMoveRange();
+							playerAction->GetMoveStepBudget();
 
 						if (moveRangeDistance > 0)
 						{
@@ -2662,46 +2645,29 @@ bool FieldScene::AreAllPlayersOutOfAP() const
 //=====================================================
 void FieldScene::CheckPlayerTurnEnd()
 {
-	// PlayerTurn以外では判定しない。
-	if (!m_TurnManager.IsPlayerTurn())
+	// 最後のAPを消費しても、移動や演出が終わるまでは敵へ渡さない。
+	if (!m_TurnManager.IsPlayerTurn() ||
+		!AreAllPlayerActionsFinished())
 	{
 		return;
 	}
 
-	//=================================================
-	// 実行中Action確認
-	//=================================================
-	//
-	// APが0でも、
-	// Move / Attack Animationが残っている間は
-	// EnemyTurnへ進めない。
-	//=================================================
+	const bool requestedNextTurn =
+		m_FieldUI && m_FieldUI->IsNextTurnClicked();
 
-	if (!AreAllPlayerActionsFinished())
+	if (requestedNextTurn || AreAllPlayersOutOfAP())
 	{
-		return;
+		EndPlayerPhase();
 	}
+}
 
-	//=================================================
-	// AP確認
-	//=================================================
+void FieldScene::EndPlayerPhase()
+{
+	// 手動・自動ともに、入力を解除してからフェーズを進める。
+	CancelPlayerActionSelection();
+	m_SelectedPlayer = nullptr;
 
-	if (!AreAllPlayersOutOfAP())
-	{
-		return;
-	}
-
-	//=================================================
-	// Player Turn End
-	//=================================================
-
-	m_SelectedPlayer =
-		nullptr;
-
-	m_TurnManager.
-		EndPlayerTurn();
-
-	// Enemy行動開始。
+	m_TurnManager.EndPlayerTurn();
 	BeginEnemyTurnSequence();
 }
 
@@ -2719,45 +2685,68 @@ void FieldScene::UpdateNextTurnButton()
 	}
 }
 
-bool FieldScene::
-CheckNextTurnButtonClick()
+void FieldScene::RefreshPlayerHUD()
 {
 	if (!m_FieldUI)
 	{
-		return false;
+		return;
 	}
 
-	if (!m_FieldUI->
-		IsNextTurnClicked())
+	int previewAP = 0;
+	APPreviewType previewType = APPreviewType::None;
+
+	const bool isRadialSelection =
+		m_PlayerInputMode == PlayerInputMode::RadialMenu &&
+		m_HasRadialAction;
+	const bool isTargetSelection =
+		m_PlayerInputMode == PlayerInputMode::TargetSelection;
+
+	// HUDに出している本人の行動だけを予告する。
+	if (m_TurnManager.IsPlayerTurn() &&
+		m_SelectedPlayer &&
+		m_SelectedPlayer == m_FocusedPlayer &&
+		!m_SelectedPlayer->IsDestroy() &&
+		(isRadialSelection || isTargetSelection))
 	{
-		return false;
+		const PlayerActionType action =
+			isTargetSelection ? m_SelectedAction : m_RadialAction;
+
+		if (action == PlayerActionType::Move)
+		{
+			// Moveはラジアル上では予告せず、移動先のマスで判定する。
+			if (isTargetSelection)
+			{
+				GridPosition hoveredGrid{};
+				const auto* controller =
+					m_SelectedPlayer->GetComponent<PlayerControllerComponent>();
+
+				if (controller &&
+					TryGetMouseGrid(hoveredGrid) &&
+					controller->TryGetMovePreviewAP(hoveredGrid, previewAP))
+				{
+					previewType = APPreviewType::Move;
+				}
+			}
+		}
+		else if (const auto* playerAction =
+			m_SelectedPlayer->GetComponent<PlayerActionComponent>())
+		{
+			// 攻撃・スキルは従来どおり行動定義のAPを予告する。
+			const auto definition = playerAction->GetActionDefinition(action);
+
+			if (definition.Enabled &&
+				definition.TargetMode != TargetingMode::None &&
+				playerAction->CanPayCost(definition.Cost))
+			{
+				previewAP = definition.Cost.AP;
+				previewType = APPreviewType::RadialAction;
+			}
+		}
 	}
 
-	//=================================================
-	// Gameplay側でも条件を再確認
-	//=================================================
-	//
-	// UIのEnabled状態だけにGameRuleを依存させない。
-	//=================================================
-
-	if (!m_TurnManager.IsPlayerTurn() ||
-		!AreAllPlayerActionsFinished())
-	{
-		return false;
-	}
-
-	m_SelectedPlayer =
-		nullptr;
-
-	// HUDは残す。
-	// EnemyTurn中は行動済みPlayerが暗く見える。
-	//
-	// m_FocusedPlayer = nullptr;
-	// にはしない。
-
-	m_TurnManager.EndPlayerTurn();
-
-	return true;
+	// カーソルが有効なマスから外れたフレームで予告を消す。
+	m_FieldUI->SetAPPreview(previewAP, previewType);
+	m_FieldUI->RefreshPlayerHUD(m_FocusedPlayer);
 }
 
 void FieldScene::BeginRadialPress(
@@ -2874,141 +2863,17 @@ void FieldScene::UpdateRadialInput(
 		PlayerActionType action =
 			PlayerActionType::Move;
 
-		if (CalculateRadialAction(
-			deltaX,
-			deltaY,
-			action))
+		if (CalculateRadialAction(deltaX, deltaY, action))
 		{
-			m_HasRadialAction =
-				true;
-
-			m_RadialAction =
-				action;
-
-			m_RadialMenuUI.
-				SetHighlightedAction(
-					action);
-
-			m_RadialAction =
-				action;
-
-			m_RadialMenuUI.
-				SetHighlightedAction(
-					action);
-
-			//=================================================
-			// AP Preview
-			//=================================================
-
-			if (m_FieldUI)
-			{
-				switch (action)
-				{
-					//=============================================
-					// Move
-					//=============================================
-					//
-					// MoveはここではPreviewしない。
-					//
-					// 実際に何マス移動するか決まってから
-					// TargetSelection側で表示する。
-					//=============================================
-
-				case PlayerActionType::Move:
-
-					m_FieldUI->
-						ClearAPPreview();
-
-					break;
-
-					//=============================================
-					// Normal Attack
-					//=============================================
-
-				case PlayerActionType::NormalAttack:
-
-					m_FieldUI->
-						SetAPPreview(
-							1, // ← 実際の攻撃AP Costへ置換
-							APPreviewType::RadialAction);
-
-					break;
-
-					//=============================================
-					// Skill 1
-					//=============================================
-
-				case PlayerActionType::Skill1:
-
-					m_FieldUI->
-						SetAPPreview(
-							2, // ← 実際のCostへ置換
-							APPreviewType::RadialAction);
-
-					break;
-
-					//=============================================
-					// Skill 2
-					//=============================================
-
-				case PlayerActionType::Skill2:
-
-					m_FieldUI->
-						SetAPPreview(
-							3, // ← 実際のCostへ置換
-							APPreviewType::RadialAction);
-
-					break;
-
-					//=============================================
-					// Ultimate
-					//=============================================
-
-				case PlayerActionType::Ultimate:
-
-					m_FieldUI->
-						SetAPPreview(
-							4, // ← 実際のCostへ置換
-							APPreviewType::RadialAction);
-
-					break;
-
-					//=============================================
-					// Item
-					//=============================================
-
-				case PlayerActionType::Item:
-
-					// ItemのAP仕様は未確定なので、
-					// 現段階ではPreviewしない。
-					m_FieldUI->
-						ClearAPPreview();
-
-					break;
-
-				default:
-
-					m_FieldUI->
-						ClearAPPreview();
-
-					break;
-				}
-			}
+			// ラジアル入力では行動候補だけを更新する。
+			m_HasRadialAction = true;
+			m_RadialAction = action;
+			m_RadialMenuUI.SetHighlightedAction(action);
 		}
 		else
 		{
-			m_HasRadialAction =
-				false;
-
-			m_RadialMenuUI.
-				ClearHighlight();
-
-			// AP Previewも解除。
-			if (m_FieldUI)
-			{
-				m_FieldUI->
-					ClearAPPreview();
-			}
+			m_HasRadialAction = false;
+			m_RadialMenuUI.ClearHighlight();
 		}
 	}
 
@@ -3939,35 +3804,25 @@ bool FieldScene::HasSelectableTarget(
 	// CharacterStatusの移動距離と
 	// GridRangeCalculatorを使用する。
 	//=================================================
-
-	if (action ==
-		PlayerActionType::Move)
+	if (action == PlayerActionType::Move)
 	{
-		auto* status =
-			m_SelectedPlayer->
-			GetComponent<
-			CharacterStatusComponent>();
+		const auto* moveAction =
+			m_SelectedPlayer->GetComponent<PlayerActionComponent>();
 
-		if (!status)
+		if (!moveAction)
 		{
 			return false;
 		}
 
-		const int moveRangeDistance =
-			status->
-			CalculateMoveRange();
-
-		if (moveRangeDistance <= 0)
+		// 残りAPと機動力から、移動先を選べる最大歩数を求める。
+		const int moveStepBudget = moveAction->GetMoveStepBudget();
+		if (moveStepBudget <= 0)
 		{
 			return false;
 		}
 
-		const auto moveRange =
-			GridRangeCalculator::
-			CalculateMoveRange(
-				m_GridMap,
-				playerGrid,
-				moveRangeDistance);
+		const auto moveRange = GridRangeCalculator::CalculateMoveRange(
+			m_GridMap, playerGrid, moveStepBudget);
 
 		return !moveRange.empty();
 	}

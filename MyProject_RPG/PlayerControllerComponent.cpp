@@ -215,8 +215,7 @@ CanAcceptActionRequest() const
 		return false;
 	}
 
-	if (m_ActionState !=
-		PlayerActionState::Idle)
+	if (!IsActionFinished())
 	{
 		return false;
 	}
@@ -1220,285 +1219,142 @@ void PlayerControllerComponent::StartPlayerTurn(
 //=====================================================
 // Request Move
 //=====================================================
-
-bool PlayerControllerComponent::RequestMove(
-	const GridPosition& direction)
+bool PlayerControllerComponent::RequestMove(const GridPosition& direction)
 {
+	// 簡易移動は上下左右の1マスだけ受け付ける。
+	const bool horizontal =
+		(direction.X == 1 || direction.X == -1) && direction.Y == 0;
+	const bool vertical =
+		(direction.Y == 1 || direction.Y == -1) && direction.X == 0;
+
+	if (!horizontal && !vertical)
+	{
+		return false;
+	}
+
+	auto* owner = GetOwner();
+	const auto* gridPosition = owner
+		? owner->GetComponent<GridPositionComponent>()
+		: nullptr;
+
+	if (!gridPosition)
+	{
+		return false;
+	}
+
+	const GridPosition start = gridPosition->GetGridPosition();
+	return RequestMoveTo({ start.X + direction.X, start.Y + direction.Y });
+}
+
+bool PlayerControllerComponent::TryBuildMovePlan(
+	const GridPosition& destination,
+	MovePlan& outPlan) const
+{
+	outPlan = MovePlan{};
+
 	if (!CanAcceptActionRequest())
 	{
 		return false;
 	}
 
-	GameObject* owner =
-		GetOwner();
+	auto* owner = GetOwner();
+	const auto* gridPosition = owner
+		? owner->GetComponent<GridPositionComponent>()
+		: nullptr;
+	const auto* playerAction = GetPlayerAction();
 
-	if (!owner)
+	if (!gridPosition || !playerAction)
 	{
 		return false;
 	}
 
-	//=================================================
-	// Action
-	//=================================================
+	const int stepBudget = playerAction->GetMoveStepBudget();
+	auto* gridMap = gridPosition->GetGridMap();
+	const GridPosition start = gridPosition->GetGridPosition();
 
-	auto* playerAction =
-		GetPlayerAction();
-
-	if (!playerAction)
+	if (stepBudget <= 0 || !gridMap || start == destination)
 	{
 		return false;
 	}
 
-	if (!playerAction->
-		CanUseAction(
-			PlayerActionType::Move))
+	// 既存A*が返した経路を使う。先頭の現在地は歩数に含めない。
+	auto path = GridPathFinder::FindPath(*gridMap, start, destination);
+	if (path.size() <= 1)
 	{
-		OutputDebugStringA(
-			"[PlayerController] "
-			"Move failed: "
-			"Not enough AP/MP.\n");
-
 		return false;
 	}
 
-	//=================================================
-	// GridPosition
-	//=================================================
-
-	auto* gridPosition =
-		owner->GetComponent<
-		GridPositionComponent>();
-
-	if (!gridPosition)
+	const auto steps = path.size() - 1;
+	if (steps > static_cast<std::size_t>(stepBudget))
 	{
-		OutputDebugStringA(
-			"[PlayerController] "
-			"GridPositionComponent not found.\n");
-
 		return false;
 	}
 
-	//=================================================
-	// Grid移動
-	//=================================================
+	const auto definition =
+		playerAction->GetActionDefinition(PlayerActionType::Move);
+	PlayerActionCost cost = definition.Cost;
 
-	const bool moved =
-		gridPosition->TryMove(
-			direction);
+	// A*の経路全体を合計してから整数APへ切り上げる。
+	const int unitsPerStep = MoveAP::GetUnitsPerStep(definition.Mobility);
+	const auto totalUnits = static_cast<std::int64_t>(steps) * unitsPerStep;
 
-	// 移動できなかった場合は
-	// APを消費しない。
-	if (!moved)
-	{
-		OutputDebugStringA(
-			"[PlayerController] "
-			"Move blocked.\n");
+	cost.AP = static_cast<int>(
+		(totalUnits + MoveAP::UnitsPerAP - 1) / MoveAP::UnitsPerAP);
 
-		return false;
-	}
-
-	//=================================================
-	// Cost
-	//=================================================
-	//
-	// 実際に移動成功した後にCostを支払う。
-	//=================================================
-
-	if (!playerAction->
-		ConsumeActionCost(
-			PlayerActionType::Move))
-	{
-		// CanUseAction確認済みなので、
-		// 通常ここには到達しない。
-		OutputDebugStringA(
-			"[PlayerController] "
-			"Move Cost consumption failed.\n");
-
-		return false;
-	}
-
+	outPlan.Path = std::move(path);
+	outPlan.Cost = cost;
 	return true;
 }
 
-//=====================================================
-// Request Move To
-//=====================================================
+bool PlayerControllerComponent::TryGetMovePreviewAP(
+	const GridPosition& destination,
+	int& outAP) const
+{
+	outAP = 0;
+
+	MovePlan plan;
+	if (!TryBuildMovePlan(destination, plan))
+	{
+		return false;
+	}
+
+	// UIへは計算結果だけを渡す。
+	outAP = plan.Cost.AP;
+	return true;
+}
 
 bool PlayerControllerComponent::RequestMoveTo(
 	const GridPosition& destination)
 {
-	if (!CanAcceptActionRequest())
+	auto* playerAction = GetPlayerAction();
+	MovePlan plan;
+
+	// クリック時の盤面から計画を作り、開始できた場合にだけ支払う。
+	if (!playerAction || !TryBuildMovePlan(destination, plan) ||
+		!BeginMove(plan.Path))
 	{
 		return false;
 	}
 
-	GameObject* owner =
-		GetOwner();
-
-	if (!owner)
+	if (playerAction->ConsumeCost(plan.Cost))
 	{
-		return false;
+		return true;
 	}
 
-	//=================================================
-	// Components
-	//=================================================
+	// 支払いに失敗した場合は、移動開始を取り消す。
+	m_MovePath.clear();
+	m_MovePathIndex = 0;
+	m_ActionState = PlayerActionState::Idle;
 
-	auto* gridPosition =
-		owner->GetComponent<
-		GridPositionComponent>();
-
-	auto* status =
-		GetStatus();
-
-	auto* playerAction =
-		GetPlayerAction();
-
-	if (!gridPosition ||
-		!status ||
-		!playerAction)
+	if (auto* owner = GetOwner())
 	{
-		return false;
-	}
-
-	//=================================================
-	// Action Cost確認
-	//=================================================
-
-	if (!playerAction->
-		CanUseAction(
-			PlayerActionType::Move))
-	{
-		OutputDebugStringA(
-			"[PlayerController] "
-			"Move failed: "
-			"Not enough AP/MP.\n");
-
-		return false;
-	}
-
-	//=================================================
-	// GridMap
-	//=================================================
-
-	GridMap* gridMap =
-		gridPosition->
-		GetGridMap();
-
-	if (!gridMap)
-	{
-		return false;
-	}
-
-	const GridPosition start =
-		gridPosition->
-		GetGridPosition();
-
-	if (start ==
-		destination)
-	{
-		return false;
-	}
-
-	//=================================================
-	// A* Path
-	//=================================================
-
-	const std::vector<GridPosition> path =
-		GridPathFinder::FindPath(
-			*gridMap,
-			start,
-			destination);
-
-	if (path.empty())
-	{
-		return false;
-	}
-
-	const int moveDistance =
-		static_cast<int>(
-			path.size()) -
-		1;
-
-	if (moveDistance <= 0)
-	{
-		return false;
-	}
-
-	//=================================================
-	// Move Range
-	//=================================================
-	//
-	// AGIを直接移動マス数には使用しない。
-	//
-	// CalculateMoveRange()が、
-	// 現在のCharacterの最終移動距離を返す。
-	//=================================================
-
-	const int maxMoveRange =
-		status->
-		CalculateMoveRange();
-
-	if (moveDistance >
-		maxMoveRange)
-	{
-		OutputDebugStringA(
-			"[PlayerController] "
-			"Move failed: "
-			"Destination out of move range.\n");
-
-		return false;
-	}
-
-	//=================================================
-	// Move開始
-	//=================================================
-
-	if (!BeginMove(
-		path))
-	{
-		return false;
-	}
-
-	//=================================================
-	// Cost Consume
-	//=================================================
-	//
-	// Path・距離・移動開始の全確認後に消費する。
-	//
-	// 1マスでも最大Rangeまで移動しても、
-	// 「1回のMove Action」として同じCost。
-	//=================================================
-
-	if (!playerAction->
-		ConsumeActionCost(
-			PlayerActionType::Move))
-	{
-		// 通常発生しないが、
-		// Cost消費に失敗した場合は移動を取り消す。
-		m_MovePath.clear();
-
-		m_MovePathIndex =
-			0;
-
-		m_ActionState =
-			PlayerActionState::Idle;
-
-		auto* animation =
-			owner->GetComponent<
-			CharacterAnimationComponent>();
-
-		if (animation)
+		if (auto* animation = owner->GetComponent<CharacterAnimationComponent>())
 		{
-			animation->
-				ChangeState(
-					CharacterAnimationState::Idle);
+			animation->ChangeState(CharacterAnimationState::Idle);
 		}
-
-		return false;
 	}
 
-	return true;
+	return false;
 }
 
 //=====================================================

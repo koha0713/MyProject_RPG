@@ -65,6 +65,9 @@ public:
 	bool CanUseAction(
 		PlayerActionType type) const;
 
+	// Œ»İAP‚ÅˆÚ“®‚Å‚«‚éÅ‘å•à”‚ğ•Ô‚·B
+	int GetMoveStepBudget() const;
+
 	/**
 	 * @brief w’èCost‚ğx•¥‚¦‚é‚©
 	 */

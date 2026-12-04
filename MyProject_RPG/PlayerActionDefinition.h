@@ -54,6 +54,31 @@ struct PlayerActionCost
 		0;
 };
 
+enum class MoveMobility
+{
+	High,
+	Medium,
+	Low
+};
+
+namespace MoveAP
+{
+	// 0.1 APを1単位として計算する。
+	constexpr int UnitsPerAP = 10;
+
+	constexpr int GetUnitsPerStep(MoveMobility mobility)
+	{
+		switch (mobility)
+		{
+		case MoveMobility::High:   return 8;
+		case MoveMobility::Medium: return 10;
+		case MoveMobility::Low:    return 12;
+		}
+
+		return UnitsPerAP;
+	}
+}
+
 /**
  * @brief Player Action Definition
  *
@@ -87,6 +112,9 @@ struct PlayerActionDefinition
 	//=================================================
 
 	PlayerActionCost Cost;
+
+	// Move専用 クラスが指定しなければ中機動
+	MoveMobility Mobility = MoveMobility::Medium;
 
 	//=================================================
 	// Target Selection
