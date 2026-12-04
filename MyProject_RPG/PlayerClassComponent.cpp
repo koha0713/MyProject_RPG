@@ -329,7 +329,8 @@ PlayerClassComponent::GetActionDefinition(
 	{
 	case PlayerActionType::Move:
 	{
-		// 例: このクラスを高機動にする。
+		// Move確定後は、移動先のマスを選択する。
+		definition.TargetMode = TargetingMode::Grid;
 		definition.Mobility = MoveMobility::High;
 		break;
 	}

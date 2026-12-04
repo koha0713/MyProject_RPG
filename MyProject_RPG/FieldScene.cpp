@@ -1150,8 +1150,8 @@ void FieldScene::Draw(uint64_t delta)
 							1.0f,
 							1.0f,
 							1.0f,
-							0.1f),
-						0.02f);
+							0.4f),
+						0.2f);
 					switch (m_SelectedAction)
 					{
 						//=========================================
@@ -1180,8 +1180,8 @@ void FieldScene::Draw(uint64_t delta)
 									0.2f,
 									0.5f,
 									1.0f,
-									0.30f),
-								0.03f);
+									0.50f),
+								0.2f);
 						}
 
 						break;
@@ -1227,8 +1227,8 @@ void FieldScene::Draw(uint64_t delta)
 									1.0f,
 									0.2f,
 									0.2f,
-									0.35f),
-								0.04f);
+									0.5f),
+								0.2f);
 						}
 
 						//=====================================
@@ -1302,7 +1302,7 @@ void FieldScene::Draw(uint64_t delta)
 											0.35f,
 											0.1f,
 											0.40f),
-										0.05f);
+										0.2f);
 								}
 							}
 						}
