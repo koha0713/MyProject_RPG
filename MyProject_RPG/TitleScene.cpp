@@ -72,7 +72,8 @@ namespace
     bool CreateStripTexture(
         const std::uint32_t* pixels,
         UINT width,
-        Microsoft::WRL::ComPtr<ID3D11ShaderResourceView>& out)
+        Microsoft::WRL::ComPtr<ID3D11ShaderResourceView>& out,
+        UINT height = 1)
     {
         auto* device = Renderer::GetDevice();
         if (!device)
@@ -82,7 +83,7 @@ namespace
 
         D3D11_TEXTURE2D_DESC desc{};
         desc.Width = width;
-        desc.Height = 1;
+        desc.Height = height;
         desc.MipLevels = 1;
         desc.ArraySize = 1;
         desc.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
@@ -145,6 +146,7 @@ void TitleScene::Finalize()
 
     m_SolidTexture.Reset();
     m_LeftGradient.Reset();
+    m_SkyGradient.Reset();
 
     m_Camera = nullptr;
     m_Terrain = nullptr;
@@ -278,7 +280,7 @@ void TitleScene::CreateWorld()
     }
 
     // NPCの歩行ルートより奥、道の右手に建物を置く。
-    constexpr GridPosition houseCell{ 12, 10 };
+    constexpr GridPosition houseCell{ 6, 10 };
 
     auto* house = CreateModel(
         "TitleHouse",
@@ -295,21 +297,27 @@ void TitleScene::CreateWorld()
     }
 
     auto* forest = CreateModel(
-        "TitleForest", "Assets/Models/Nature/PalmTree_1.fbx",
-        "Assets/Models/Nature/PineTree_Bark.png",
+        "TitleForest", "Assets/Models/Nature/NormalTree_1.fbx",
+        "Assets/Models/Nature/BirchTree_Bark.png",
         m_Grid.GridToWorld({ 5, 11 }), 1.0f);
 
+    forest->GetComponent<ModelComponent>()->SetTexture(
+		1, "Assets/Models/Nature/Grass.png");
+
+	forest->GetComponent<TransformComponent>()->SetRotation(-1.6f, 0.0f, 0.0f);
+
+    // 右手前の草地に岩を置く。描画位置と当たり判定は同じマスを使う。
+    constexpr GridPosition rockCell{ 5, 5 };
+
     if (auto* rock = CreateModel(
-        "TitleRock", "Assets/Models/Nature/Rock_1.fbx",
+        "TitleRock",
+        "Assets/Models/Nature/Rock_1.fbx",
         "Assets/Models/Nature/Rocks.png",
-        m_Grid.GridToWorld({ 10, 5 }), 1.0f))
+        m_Grid.GridToWorld(rockCell),
+        2.0f))
     {
-        if(rock->GetComponent<TransformComponent>())
-        {
-            rock->GetComponent<TransformComponent>()
-                ->SetRotation(-1.6f, 0.0f, 0.0f);
-            m_Grid.SetCellType({ 10, 5 }, GridCellType::Blocked);
-		}
+        rock->GetComponent<TransformComponent>()->SetRotation(-1.6f, 0.0f, 0.0f);
+        m_Grid.SetCellType(rockCell, GridCellType::Blocked);
     }
 
     // 既存のWarriorモデルを、道を歩く仮NPCとして使う。
@@ -331,7 +339,7 @@ void TitleScene::CreateWorld()
     }
 
     // 敵は本編と同じGrid移動・巡回AIで動く。
-    constexpr GridPosition enemySpawn{ 11, 7 };
+    constexpr GridPosition enemySpawn{ 6, 7 };
     auto* enemy = CreateModel(
         "TitleMonster", "Assets/Models/Enemy/Big_FBX/Bunny.fbx",
         "Assets/Models/Enemy/Atlas_Monsters.png",
@@ -498,8 +506,28 @@ bool TitleScene::CreateUITextures()
         gradient[i] = alpha << 24;
     }
 
-    return CreateStripTexture(
+    const bool leftGradientCreated = CreateStripTexture(
         gradient.data(), static_cast<UINT>(gradient.size()), m_LeftGradient);
+
+    // 上は落ち着いた青紫。地平線に近づくほど夕焼け色にする。
+    std::array<std::uint32_t, 64> sky{};
+    for (std::size_t i = 0; i < sky.size(); ++i)
+    {
+        const float t = static_cast<float>(i)
+            / static_cast<float>(sky.size() - 1);
+
+        const auto r = static_cast<std::uint32_t>(42.0f + 180.0f * t);
+        const auto g = static_cast<std::uint32_t>(53.0f + 98.0f * t);
+        const auto b = static_cast<std::uint32_t>(94.0f + 24.0f * t);
+
+        // DXGI_FORMAT_R8G8B8A8_UNORMのバイト順で格納する。
+        sky[i] = r | (g << 8) | (b << 16) | 0xFF000000u;
+    }
+
+    const bool skyCreated = CreateStripTexture(
+        sky.data(), 1, m_SkyGradient, static_cast<UINT>(sky.size()));
+
+    return leftGradientCreated && skyCreated;
 }
 
 void TitleScene::CreateAudio()
@@ -725,6 +753,20 @@ void TitleScene::DrawMenu(float opacity)
 void TitleScene::Draw(uint64_t delta)
 {
     (void)delta;
+
+    // 深度を使わずに夕空を描き、その手前へTerrain・草・モデルを描く。
+    if (m_SkyGradient)
+    {
+        SpriteRenderer::Begin();
+        SpriteRenderer::Draw(
+            m_SkyGradient.Get(),
+            Vector2(0.0f, 0.0f),
+            Vector2(
+                static_cast<float>(Window::GetWidth()),
+                static_cast<float>(Window::GetHeight()) * 0.62f),
+            Color(1.0f, 1.0f, 1.0f, 1.0f));
+        SpriteRenderer::End();
+    }
 
     if (m_Camera)
     {

@@ -76,6 +76,8 @@ private:
 
     Microsoft::WRL::ComPtr<ID3D11ShaderResourceView> m_SolidTexture;
     Microsoft::WRL::ComPtr<ID3D11ShaderResourceView> m_LeftGradient;
+    // タイトル用の夕空。
+    Microsoft::WRL::ComPtr<ID3D11ShaderResourceView> m_SkyGradient;
 
     TitleSceneState m_State = TitleSceneState::Idle;
     float m_WorldTime = 0.0f;
