@@ -54,6 +54,11 @@ private:
     GameObject* CreateButton(const char* name);
     void LayoutButtons();
     void DrawMenu(float opacity);
+
+    // 装飾・タイトル文字・サブタイトルを生成し、描画前に座標を更新する。
+    void CreateTitleLogo();
+    void UpdateTitleLogoLayout(float opacity);
+
     bool CreateUITextures();
     void CreateAudio();
 
@@ -95,6 +100,34 @@ private:
     Vector3 m_EnemyStart{};
     Vector3 m_EnemyStop{};
     std::mt19937 m_Random{ std::random_device{}() };
+
+    // 1280×720基準。各文字の位置はタイトル全体の原点からの相対座標。
+    inline static constexpr wchar_t LogoTitle[] = L"グリッド・アドベンチャー";
+    inline static constexpr auto LogoLetterCount =
+        sizeof(LogoTitle) / sizeof(LogoTitle[0]) - 1;
+
+    struct LogoLetterLayout
+    {
+        float X = 0.0f;
+        float Y = 0.0f;
+        float Size = 36.0f;
+    };
+
+    GameObject* m_TitleLogoDecoration = nullptr;
+    GameObject* m_TitleSubtitle = nullptr;
+    std::array<GameObject*, LogoLetterCount> m_TitleLetters{};
+    std::array<LogoLetterLayout, LogoLetterCount> m_TitleLetterLayout{};
+
+    Vector2 m_LogoDecorationPosition{ 45.0f, 28.5f };
+    Vector2 m_LogoDecorationSize{ 480.0f, 230.0f };
+    Vector2 m_LogoTitlePosition{ 85.0f, 140.0f };
+    Vector2 m_LogoSubtitlePosition{ 90.0f, 245.0f };
+    float m_LogoSubtitleSize = 19.0f;
+
+    // 振幅は基準画面上のpx。速度は1秒あたりのラジアン。
+    float m_LogoBobAmplitude = 1.8f;
+    float m_LogoBobSpeed = 2.0f;
+    float m_LogoBobPhaseStep = 0.32f;
 
     GameObject* m_StartButton = nullptr;
     GameObject* m_ExitButton = nullptr;

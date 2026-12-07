@@ -25,6 +25,8 @@
 #include "Texture.h"
 #include "UIButtonComponent.h"
 #include "UIRectComponent.h"
+#include "UIImageComponent.h"
+#include "UIFontComponent.h"
 #include "Window.h"
 
 namespace
@@ -41,9 +43,12 @@ namespace
     constexpr float Pi = 3.14159265359f;
 
     constexpr wchar_t TitleText[] = L"グリッド・アドベンチャー";
-    constexpr wchar_t SubtitleText[] = L"― まだ見ぬ世界を、歩いていく ―";
+    // 日本語と区切り線はUnicodeエスケープで記述する。
+    constexpr wchar_t SubtitleText[] =
+        L"\u2015 \u307E\u3060\u898B\u306C\u4E16\u754C\u3092\u3001"
+        L"\u6B69\u3044\u3066\u3044\u304F \u2015";
 
-    // 配置は1280×720基準。入力座標と描画座標に同じ倍率を使う。
+    // 配置は1280x720基準。入力座標と描画座標に同じ倍率を使う。
     struct MenuLayout
     {
         float ScaleX;
@@ -170,6 +175,7 @@ void TitleScene::Initialize()
     }
 
     CreateWorld();
+    CreateTitleLogo();
     m_StartButton = CreateButton("TitleStart");
     m_ExitButton = CreateButton("TitleExit");
     LayoutButtons();
@@ -190,6 +196,9 @@ void TitleScene::Finalize()
 {
     // Grass/Terrainの参照先は、それを使うComponentの後に解放する。
     m_Objects.Clear();
+    m_TitleLogoDecoration = nullptr;
+    m_TitleSubtitle = nullptr;
+    m_TitleLetters.fill(nullptr);
     m_VisibleTexture.Finalize();
     m_VisibleMap.Clear();
     m_TerrainData.Clear();
@@ -982,9 +991,100 @@ void TitleScene::Update(uint64_t delta)
     }
 }
 
+void TitleScene::CreateTitleLogo()
+{
+    m_TitleLogoDecoration = m_Objects.Create<GameObject>();
+    m_TitleLogoDecoration->SetName("TitleLogoDecoration");
+    m_TitleLogoDecoration->SetTag(Tag::UI);
+    m_TitleLogoDecoration->AddComponent<UIRectComponent>();
+
+    auto* image = m_TitleLogoDecoration->AddComponent<UIImageComponent>();
+    image->SetTexture("Assets/Textures/Title/TitleFrame.png");
+
+    const auto createText = [this](const std::string& name, const std::wstring& text)
+        {
+            auto* object = m_Objects.Create<GameObject>();
+            object->SetName(name);
+            object->SetTag(Tag::Font);
+            object->AddComponent<UIRectComponent>();
+            object->AddComponent<UIFontComponent>()->SetText(text);
+            return object;
+        };
+
+    for (std::size_t i = 0; i < m_TitleLetters.size(); ++i)
+    {
+        m_TitleLetters[i] = createText(
+            "TitleLogoLetter_" + std::to_string(i + 1),
+            std::wstring(1, LogoTitle[i]));
+
+        // 初期配置。文字間隔や個別の高さはImGuiで微調整できる。
+        m_TitleLetterLayout[i] = { static_cast<float>(i) * 33.0f, 0.0f, 36.0f };
+    }
+
+    m_TitleSubtitle = createText("TitleSubtitle", SubtitleText);
+}
+
+void TitleScene::UpdateTitleLogoLayout(float opacity)
+{
+    const auto layout = GetMenuLayout();
+    const float t = (std::clamp)(m_WorldTime / 0.8f, 0.0f, 1.0f);
+    const float smoothT = t * t * (3.0f - 2.0f * t);
+    const float alpha = opacity * smoothT;
+    const float introOffsetY = 8.0f * (1.0f - smoothT);
+
+    const auto setRect = [&layout](
+        GameObject* object, float x, float y, float width, float height)
+        {
+            auto* rect = object->GetComponent<UIRectComponent>();
+            const auto position = layout.Point(x, y);
+            const auto size = layout.Point(width, height);
+            rect->SetPosition(position.x, position.y);
+            rect->SetSize(size.x, size.y);
+        };
+
+    setRect(m_TitleLogoDecoration,
+        m_LogoDecorationPosition.x, m_LogoDecorationPosition.y + introOffsetY,
+        m_LogoDecorationSize.x, m_LogoDecorationSize.y);
+
+    // RGBは白固定。PNG本来の色で描き、登場時と遷移時だけ透明度を変える。
+    m_TitleLogoDecoration->GetComponent<UIImageComponent>()->SetColor(
+        Color(1.0f, 1.0f, 1.0f, alpha));
+
+    for (std::size_t i = 0; i < m_TitleLetters.size(); ++i)
+    {
+        const auto& letter = m_TitleLetterLayout[i];
+
+        // 前後の文字で発生タイミングを少しずらす。
+        const float phase = m_WorldTime * m_LogoBobSpeed
+            - static_cast<float>(i) * m_LogoBobPhaseStep;
+        const float bob = m_LogoBobAmplitude * std::sin(phase) * smoothT;
+
+		float pos_x_List[12] = { -2, 40, 70, 99, 128, 160, 198, 231, 264, 297, 330, 363 };
+		float pos_y_List[12] = { -13, 0, 0, 0, -5, -12, 0, 0, 0, 0, 0, 0 };
+        float font_size_List[12] = {50,36,36,36,42,48,36,36,36,36,36,36};
+        setRect(m_TitleLetters[i],
+            m_LogoTitlePosition.x + pos_x_List[i],
+            m_LogoTitlePosition.y + pos_y_List[i] + introOffsetY + bob,
+            letter.Size + 24.0f, letter.Size + 24.0f);
+
+        auto* font = m_TitleLetters[i]->GetComponent<UIFontComponent>();
+        font->SetFontSize(layout.Font(font_size_List[i]));
+        font->SetColor(Color(1.0f, 0.90f, 0.65f, alpha));
+    }
+
+    setRect(m_TitleSubtitle,
+        m_LogoSubtitlePosition.x, m_LogoSubtitlePosition.y + introOffsetY,
+        390.0f, 36.0f);
+
+    auto* subtitleFont = m_TitleSubtitle->GetComponent<UIFontComponent>();
+    subtitleFont->SetFontSize(layout.Font(m_LogoSubtitleSize));
+    subtitleFont->SetColor(Color(0.95f, 0.88f, 0.70f, alpha * 0.95f));
+}
+
 void TitleScene::DrawMenu(float opacity)
 {
     const auto layout = GetMenuLayout();
+    UpdateTitleLogoLayout(opacity);
     constexpr float ButtonWidth = 250.0f;
     constexpr float ButtonHeight = 58.0f;
 
@@ -1028,6 +1128,9 @@ void TitleScene::DrawMenu(float opacity)
             layout.Point(510.0f, 720.0f), Color(1.0f, 1.0f, 1.0f, opacity));
     }
 
+    // 装飾PNGを文字とメニューラベルより先に描く。
+    m_TitleLogoDecoration->Draw();
+
     if (m_SolidTexture)
     {
         const auto rect = [this, &layout](
@@ -1070,17 +1173,26 @@ void TitleScene::DrawMenu(float opacity)
 
     FontRenderer::Begin();
 
-    const float logoIn = (std::min)(m_WorldTime / 0.75f, 1.0f);
-    const float logoY = 115.0f + 1.5f * std::sin(m_WorldTime * 0.8f);
-    FontRenderer::DrawText(
-        TitleText, layout.Font(28.0f),
-        layout.Point(98.0f, logoY), layout.Point(355.0f, 74.0f),
-        Color(1.0f, 0.93f, 0.76f, opacity * logoIn));
+    // 先に全字の影を描き、文字間隔を詰めても影が表の文字に被らないようにする。
+    for (auto* letter : m_TitleLetters)
+    {
+        const auto* rect = letter->GetComponent<UIRectComponent>();
+        const auto* font = letter->GetComponent<UIFontComponent>();
+        const auto shadowPosition = rect->GetPosition() + layout.Point(2.0f, 2.0f);
 
-    FontRenderer::DrawText(
-        SubtitleText, layout.Font(18.0f),
-        layout.Point(100.0f, 208.0f), layout.Point(345.0f, 40.0f),
-        Color(1.0f, 0.91f, 0.75f, opacity));
+        FontRenderer::DrawText(
+            font->GetText(), font->GetFontSize(),
+            shadowPosition, rect->GetSize(),
+            Color(0.12f, 0.08f, 0.04f, font->GetColor().w * 0.85f));
+    }
+
+    // 本文は1文字ずつUIFontComponentを通して描く。
+    for (auto* letter : m_TitleLetters)
+    {
+        letter->Draw();
+    }
+
+    m_TitleSubtitle->Draw();
 
     const auto drawLabel = [&layout, opacity](
         const ButtonVisual& item, const wchar_t* text)
