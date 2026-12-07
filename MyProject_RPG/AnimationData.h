@@ -36,20 +36,16 @@ enum class AnimationID
 	//====================
 	// Idle
 	//====================
-
 	// 通常Idle
 	Idle,
-
 	// 戦闘時Idle
 	IdleAttacking,
-
 	// 武器構えIdle
 	IdleWeapon,
 
 	//====================
 	// Locomotion
 	//====================
-
 	Walk,
 	Run,
 	RunWeapon,
@@ -57,41 +53,44 @@ enum class AnimationID
 	//====================
 	// Attack
 	//====================
-
 	// 基本攻撃
 	Attack,
-
 	// 2つ目の攻撃
 	Attack2,
-
 	// 3つ目の攻撃
 	Attack3,
-
 	// 高速攻撃
 	// 弓などではAttack後の後動作にも使用する。
 	AttackFast,
-
 	Punch,
 
 	//====================
 	// Action
 	//====================
-
 	PickUp,
 	Roll,
 
 	//====================
 	// Damage / Death
 	//====================
-
 	// 通常時Damage
 	// 現状では基本的に使用しない。
 	Damage,
-
 	// 戦闘時Damage
 	Damage2,
-
 	Death,
+
+	//====================
+	// Enemy Animation
+	//====================
+	// 敵モデルが持つクリップ。名前との対応はAnimatorで管理する。
+	BiteFront,
+	Weapon,
+	Headbutt,
+	FlyingIdle,
+	FastFlying,
+	HitRecieve,
+	HitReact,
 
 	//====================
 	// Legacy

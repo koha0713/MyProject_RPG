@@ -35,7 +35,9 @@ enum class CharacterAnimationState
 	 */
 	CustomAction,
 
-	Dead
+	Dead,
+	Chase,
+	Hit
 };
 
 /**
@@ -196,6 +198,18 @@ public:
 		return "CharacterAnimationComponent";
 	}
 
+	// 巡回と追跡でモデルの移動クリップを切り替える。
+	void SetChaseAnimation(AnimationID id) { m_ChaseAnimation = id; }
+
+	void SetHitAnimation(AnimationID id) { m_HitAnimation = id; }
+	void PlayHitReaction();
+	bool IsDeathAnimationFinished() const;
+
+	bool IsHitReacting() const
+	{
+		return m_State == CharacterAnimationState::Hit;
+	}
+
 private:
 
 	/**
@@ -233,4 +247,11 @@ private:
 
 	AnimationID m_DeathAnimation =
 		AnimationID::Death;
+
+	AnimationID m_ChaseAnimation = AnimationID::Walk;
+	AnimationID m_HitAnimation = AnimationID::None;
+
+	// 被弾演出が終わったときに戻る状態。
+	CharacterAnimationState m_BeforeHit 
+		= CharacterAnimationState::Idle;
 };

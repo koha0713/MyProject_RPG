@@ -526,6 +526,18 @@ AnimatorComponent::GetAnimationName(
 		return "Death";
 
 		//=================================================
+		// Enemy固有のアニメーション
+		//=================================================
+		// FBX内のクリップ名へ変換する。
+	case AnimationID::BiteFront:  return "Bite_Front";
+	case AnimationID::Weapon:     return "Weapon";
+	case AnimationID::Headbutt:   return "Headbutt";
+	case AnimationID::FlyingIdle: return "Flying_Idle";
+	case AnimationID::FastFlying: return "Fast_Flying";
+	case AnimationID::HitRecieve: return "HitRecieve";
+	case AnimationID::HitReact:   return "HitReact";
+
+		//=================================================
 		// Legacy
 		//=================================================
 
@@ -1193,6 +1205,15 @@ bool AnimatorComponent::SetAnimations(
 		AnimationID::Damage,
 		AnimationID::Damage2,
 		AnimationID::Death,
+
+		// Enemy
+		AnimationID::BiteFront,
+		AnimationID::Weapon,
+		AnimationID::Headbutt,
+		AnimationID::FlyingIdle,
+		AnimationID::FastFlying,
+		AnimationID::HitRecieve,
+		AnimationID::HitReact,
 
 		// Legacy
 		AnimationID::Mixamo

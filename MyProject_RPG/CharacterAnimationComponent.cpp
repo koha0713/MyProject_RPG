@@ -43,6 +43,16 @@ void CharacterAnimationComponent::Update(
 		return;
 	}
 
+	if (m_State == CharacterAnimationState::Hit)
+	{
+		// 被弾に入る前の移動・待機状態を再開する。
+		if (animator->IsAnimationFinished())
+		{
+			ChangeState(m_BeforeHit);
+		}
+		return;
+	}
+
 	//=================================================
 	// Attack終了判定
 	//=================================================
@@ -251,12 +261,11 @@ PlayStateAnimation()
 		break;
 
 	case CharacterAnimationState::Attack:
-
-		animator->PlayAnimation(
-			m_AttackAnimation,
-			false,
-			0.10f);
-
+		// クリップがなければ、攻撃状態のまま敵ターンを止めない。
+		if (!animator->PlayAnimation(m_AttackAnimation, false, 0.10f))
+		{
+			ReturnToIdle();
+		}
 		break;
 
 	case CharacterAnimationState::Dead:
@@ -266,6 +275,14 @@ PlayStateAnimation()
 			false,
 			0.15f);
 
+		break;
+
+	case CharacterAnimationState::Chase:
+		animator->PlayAnimation(m_ChaseAnimation, true, 0.15f);
+		break;
+
+	case CharacterAnimationState::Hit:
+		animator->PlayAnimation(m_HitAnimation, false, 0.05f);
 		break;
 
 	default:
@@ -330,9 +347,53 @@ CharacterAnimationComponent::GetStateName(
 	case CharacterAnimationState::Dead:
 		return "Dead";
 
+	case CharacterAnimationState::Chase: 
+		return "Chase";
+
+	case CharacterAnimationState::Hit:   
+		return "Hit";
+
 	default:
 		break;
 	}
 
 	return "Unknown";
+}
+
+void CharacterAnimationComponent::PlayHitReaction()
+{
+	// 攻撃やスキル演出の途中では、現在の演出を優先する。
+	if (m_State != CharacterAnimationState::Idle &&
+		m_State != CharacterAnimationState::Move &&
+		m_State != CharacterAnimationState::Chase)
+	{
+		return;
+	}
+
+	auto* owner = GetOwner();
+	auto* animator = owner ? owner->GetComponent<AnimatorComponent>() : nullptr;
+	if (!animator || !animator->HasAnimation(m_HitAnimation))
+	{
+		return;
+	}
+
+	m_BeforeHit = m_State;
+	ChangeState(CharacterAnimationState::Hit);
+}
+
+bool CharacterAnimationComponent::IsDeathAnimationFinished() const
+{
+	if (m_State != CharacterAnimationState::Dead)
+	{
+		return false;
+	}
+
+	auto* owner = GetOwner();
+	const auto* animator =
+		owner ? owner->GetComponent<AnimatorComponent>() : nullptr;
+
+	// 死亡クリップがないモデルも、削除と討伐通知へ進める。
+	return !animator ||
+		animator->GetCurrentAnimation() != m_DeathAnimation ||
+		animator->IsAnimationFinished();
 }

@@ -30,6 +30,26 @@ enum class EnemyActionState
 	Finished
 };
 
+// AIの意図。移動中・攻撃中などの実行状態とは別に保持する。
+enum class EnemyAIState
+{
+	Idle,
+	Patrol,
+	Chase,
+	Attack,
+	Search,
+	Return,
+	Dead
+};
+
+struct EnemyAIParameter
+{
+	int VisionRange = 5;
+	int TerritoryRange = 5;
+	int ChaseRange = 8;
+	int AttackRange = 1;
+};
+
 /**
  * @brief Enemy AI Component
  *
@@ -65,10 +85,14 @@ public:
 	//====================
 
 	/**
-	 * @brief Enemyの1Turn分の行動を開始する
+	 * @brief 現在位置の周囲をGridから調べ、自分の1ターンを開始する。
 	 */
-	bool Act(
-		const std::vector<GameObject*>& players);
+	bool Act();
+
+	void SetParameter(const EnemyAIParameter& parameter)
+	{
+		m_Parameter = parameter;
+	}
 
 	/**
 	 * @brief 次のEnemyTurn用に状態を初期化する
@@ -108,32 +132,13 @@ public:
 	}
 
 private:
-
-	//====================
-	// Target
-	//====================
-
-	/**
-	 * @brief 最も近い生存Playerを検索
-	 */
-	GameObject* FindNearestPlayer(
-		const std::vector<GameObject*>& players) const;
-
+	GameObject* FindVisibleHostile() const;
+	bool TryMoveToward(const GridPosition& goal, int stopRange, int leash);
+	bool TryPatrolStep();
+	void FinishTurn();
 	//====================
 	// Movement
 	//====================
-
-	/**
-	 * @brief Target方向への次の1Gridを決定する
-	 *
-	 * @param playerPosition TargetのGrid座標
-	 * @param outNextPosition 次に進むGrid座標
-	 *
-	 * @return 移動可能なGridが見つかった場合true
-	 */
-	bool FindNextMovePosition(
-		const GridPosition& playerPosition,
-		GridPosition& outNextPosition);
 
 	/**
 	 * @brief 1マス分の移動Animationを開始する
@@ -195,4 +200,13 @@ private:
 	 */
 	float m_MoveSpeed =
 		0.01f;
+
+	EnemyAIParameter m_Parameter{};
+	EnemyAIState m_Behavior = EnemyAIState::Idle;
+	GridPosition m_Home{};
+	GridPosition m_LastKnownTarget{};
+	bool m_HasLastKnownTarget = false;
+	bool m_Returning = false;
+	int m_PatrolDirection = 0;
+	bool m_WaitBeforePatrol = true;
 };

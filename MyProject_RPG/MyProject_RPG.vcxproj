@@ -149,6 +149,7 @@
     <ClInclude Include="CharaMapLoader.h" />
     <ClInclude Include="CharaSoundComponent.h" />
     <ClInclude Include="ClericClassComponent.h" />
+    <ClInclude Include="CombatFaction.h" />
     <ClInclude Include="CommonType.h" />
     <ClInclude Include="Component.h" />
     <ClInclude Include="DirectionalLight.h" />

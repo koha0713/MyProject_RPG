@@ -164,6 +164,12 @@ public:
 	 */
 	bool IsAnimationFinished() const;
 
+	// モデルごとのクリップ有無確認
+	bool HasAnimation(AnimationID id) const
+	{
+		return m_Animations.find(id) != m_Animations.end();
+	}
+
 private:
 
 	/**

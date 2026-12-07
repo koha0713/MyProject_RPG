@@ -4,6 +4,7 @@
 #include "Renderer.h"
 
 #include <cmath>
+#include <initializer_list>
 
 // Component
 #include "ModelComponent.h"
@@ -15,6 +16,8 @@
 #include "FieldExitComponent.h"
 #include "CharacterAnimationComponent.h"
 #include "TerrainTileComponent.h"
+
+#include "AnimatorComponent.h"
 
 // Player関係
 #include "CharacterStatusComponent.h"
@@ -62,6 +65,70 @@
 #include "TerrainMapLoader.h"
 
 #include "VisibilityTexture.h"
+
+namespace
+{
+	enum class EnemyModelType
+	{
+		GroundMonster,
+		Humanoid,
+		Flying
+	};
+
+	void ConfigureEnemyAnimations(GameObject& enemy, EnemyModelType type)
+	{
+		using ID = AnimationID;
+
+		auto* animation = enemy.GetComponent<CharacterAnimationComponent>();
+		const auto* animator = enemy.GetComponent<AnimatorComponent>();
+		if (!animation || !animator)
+		{
+			return;
+		}
+
+		// 左から優先し、そのFBXに登録されているクリップを選ぶ。
+		const auto choose = [animator](std::initializer_list<ID> candidates)
+			{
+				for (const ID id : candidates)
+				{
+					if (animator->HasAnimation(id))
+					{
+						return id;
+					}
+				}
+				return ID::None;
+			};
+
+		switch (type)
+		{
+		case EnemyModelType::GroundMonster:
+			animation->SetIdleAnimation(choose({ ID::Idle }));
+			animation->SetMoveAnimation(choose({ ID::Walk, ID::Idle }));
+			animation->SetChaseAnimation(choose({ ID::Walk, ID::Idle }));
+			animation->SetAttackAnimation(choose({ ID::BiteFront, ID::Punch, ID::Weapon }));
+			animation->SetHitAnimation(choose({ ID::HitRecieve }));
+			break;
+
+		case EnemyModelType::Humanoid:
+			animation->SetIdleAnimation(choose({ ID::Idle }));
+			animation->SetMoveAnimation(choose({ ID::Walk, ID::Idle }));
+			animation->SetChaseAnimation(choose({ ID::Run, ID::Walk, ID::Idle }));
+			animation->SetAttackAnimation(choose({ ID::Weapon, ID::Punch }));
+			animation->SetHitAnimation(choose({ ID::HitReact }));
+			break;
+
+		case EnemyModelType::Flying:
+			animation->SetIdleAnimation(choose({ ID::FlyingIdle }));
+			animation->SetMoveAnimation(choose({ ID::FastFlying, ID::FlyingIdle }));
+			animation->SetChaseAnimation(choose({ ID::FastFlying, ID::FlyingIdle }));
+			animation->SetAttackAnimation(choose({ ID::Headbutt, ID::Punch }));
+			animation->SetHitAnimation(choose({ ID::HitReact }));
+			break;
+		}
+
+		animation->SetDeathAnimation(choose({ ID::Death }));
+	}
+}
 
 FieldScene::FieldScene()
 {
@@ -979,45 +1046,37 @@ void FieldScene::Update(
 	//=====================================
 	// Enemy死亡処理
 	//=====================================
-
-	std::vector<GameObject*> enemies =
-		m_gameObjectManager.FindByTag(
-			Tag::Enemy);
-
-	for (GameObject* enemy :
-		enemies)
+	// 敵ターン順の配列が生ポインタを持つ間は、敵の削除予約を待つ。
+	if (!m_EnemyTurnSequenceActive)
 	{
-		if (!enemy)
+		for (auto* enemy : m_gameObjectManager.FindByTag(Tag::Enemy))
 		{
-			continue;
+			if (!enemy || enemy->IsDestroy())
+			{
+				continue;
+			}
+
+			const auto* status = enemy->GetComponent<CharacterStatusComponent>();
+			if (!status || !status->IsDead())
+			{
+				continue;
+			}
+
+			auto* animation = enemy->GetComponent<CharacterAnimationComponent>();
+			if (animation)
+			{
+				// 死亡状態を確定し、再生が終わるまでモデルを残す。
+				animation->ChangeState(CharacterAnimationState::Dead);
+				if (!animation->IsDeathAnimationFinished())
+				{
+					continue;
+				}
+			}
+
+			// 削除予約と同じ箇所で、1体につき一度だけ討伐通知する。
+			QUEST_MANAGER.NotifyEnemyKilled();
+			enemy->Destroy();
 		}
-
-		// 既に削除予約済みなら処理しない。
-		if (enemy->IsDestroy())
-		{
-			continue;
-		}
-
-		auto* enemyStatus =
-			enemy->GetComponent<
-			CharacterStatusComponent>();
-
-		if (!enemyStatus ||
-			!enemyStatus->IsDead())
-		{
-			continue;
-		}
-
-		OutputDebugStringA(
-			"[FieldScene] Enemy defeated.\n");
-
-		// Questへ討伐通知。
-		QUEST_MANAGER.
-			NotifyEnemyKilled();
-
-		// GameObjectManagerによる
-		// 遅延削除を予約する。
-		enemy->Destroy();
 	}
 }
 
@@ -1563,18 +1622,18 @@ void FieldScene::UpdateEnemyTurnSequence()
 	//=================================================
 	// 行動開始
 	//=================================================
-
 	if (!m_EnemyActionStarted)
 	{
-		std::vector<GameObject*> players =
-			m_gameObjectManager.FindByTag(
-				Tag::Player);
+		const auto* animation = 
+			enemy->GetComponent<CharacterAnimationComponent>();
+		if (animation && animation->IsHitReacting())
+		{
+			// 被弾終了後にこの敵のターンを開始する。
+			return;
+		}
 
-		enemyAI->Act(
-			players);
-
-		m_EnemyActionStarted =
-			true;
+		enemyAI->Act();
+		m_EnemyActionStarted = true;
 	}
 
 	//=================================================
@@ -2084,6 +2143,10 @@ GameObject* FieldScene::CreatePlayer(
 		characterAnimation->
 			SetDeathAnimation(
 				AnimationID::Death);
+
+		characterAnimation->
+			SetHitAnimation(
+				AnimationID::Damage2);
 	}
 
 	//=================================================
@@ -2187,16 +2250,11 @@ GameObject* FieldScene::CreateEnemy(
 	if (model)
 	{
 		model->SetModel(
-			"Assets/Models/Enemy/Alien.fbx");
+			"Assets/Models/Enemy/Big_FBX/Ninja.fbx");
 
 		model->SetTexture(
 			0,
 			"Assets/Models/Enemy/Atlas_Monsters.png");
-
-		model->PlayAnimation(
-			AnimationID::Idle,
-			true,
-			0.0f);
 	}
 
 	//=================================================
@@ -2260,29 +2318,11 @@ GameObject* FieldScene::CreateEnemy(
 	//=================================================
 	// CharacterAnimation
 	//=================================================
-
-	auto* characterAnimation =
-		enemy->AddComponent<
-		CharacterAnimationComponent>();
-
-	if (characterAnimation)
-	{
-		characterAnimation->
-			SetIdleAnimation(
-				AnimationID::Idle);
-
-		characterAnimation->
-			SetMoveAnimation(
-				AnimationID::Walk);
-
-		characterAnimation->
-			SetAttackAnimation(
-				AnimationID::Punch);
-
-		characterAnimation->
-			SetDeathAnimation(
-				AnimationID::Death);
-	}
+	// 先にSetModel()でFBXのクリップを登録し、
+	// その後でプロファイルを設定する。
+	enemy->AddComponent<CharacterAnimationComponent>();
+	ConfigureEnemyAnimations(
+		*enemy, EnemyModelType::Humanoid);
 
 	return enemy;
 }

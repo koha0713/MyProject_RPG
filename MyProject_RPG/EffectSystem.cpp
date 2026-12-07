@@ -4,6 +4,7 @@
 
 #include "GameObject.h"
 #include "GridMap.h"
+#include "CombatFaction.h"
 
 #include "CharacterStatusComponent.h"
 #include "GridPositionComponent.h"
@@ -118,29 +119,21 @@ bool EffectSystem::CanAffectTarget(
 	const Tag targetTag =
 		target->GetTag();
 
-	//=================================================
-	// Ally
-	//=================================================
+	const auto sourceFaction = GetCombatFaction(sourceTag);
+	const auto targetFaction = GetCombatFaction(targetTag);
 
-	if (sourceTag ==
-		targetTag)
-	{
-		return effect.AffectAllies;
-	}
-
-	//=================================================
-	// Enemy
-	//=================================================
-
-	if ((sourceTag == Tag::Player &&
-		targetTag == Tag::Enemy) ||
-		(sourceTag == Tag::Enemy &&
-			targetTag == Tag::Player))
+	// 索敵で選べる敵対対象は、実際のダメージでも対象になる。
+	if (AreCombatHostile(sourceFaction, targetFaction))
 	{
 		return effect.AffectEnemies;
 	}
 
-	return false;
+	// 町とパーティは友好。既存の同タグ同士の扱いも維持する。
+	const bool partyAndTown =
+		(sourceFaction == CombatFaction::Party && targetFaction == CombatFaction::Town) ||
+		(sourceFaction == CombatFaction::Town && targetFaction == CombatFaction::Party);
+
+	return (sourceTag == targetTag || partyAndTown) && effect.AffectAllies;
 }
 
 //=====================================================

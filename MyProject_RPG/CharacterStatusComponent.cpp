@@ -2,6 +2,9 @@
 
 #include <algorithm>
 
+#include "GameObject.h"
+#include "CharacterAnimationComponent.h"
+
 #include "DebugUI.h"
 
 //=====================================================
@@ -90,6 +93,22 @@ void CharacterStatusComponent::TakeDamage(
 	{
 		m_HP =
 			0;
+	}
+
+	// 効果システム経由でも直接ダメージでも、同じ箇所で演出を起動する。
+	if (auto* owner = GetOwner())
+	{
+		if (auto* animation = owner->GetComponent<CharacterAnimationComponent>())
+		{
+			if (IsDead())
+			{
+				animation->ChangeState(CharacterAnimationState::Dead);
+			}
+			else
+			{
+				animation->PlayHitReaction();
+			}
+		}
 	}
 
 	char buffer[128]{};

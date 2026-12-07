@@ -441,6 +441,9 @@
     <ClInclude Include="CharaSoundComponent.h">
       <Filter>ソース ファイル\Component\Chara</Filter>
     </ClInclude>
+    <ClInclude Include="CombatFaction.h">
+      <Filter>ソース ファイル\System\Chara</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="Main.cpp">
