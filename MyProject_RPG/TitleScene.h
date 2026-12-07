@@ -1,5 +1,7 @@
 #pragma once
 
+#include <array>
+#include <random>
 #include <d3d11.h>
 #include <wrl/client.h>
 
@@ -12,8 +14,6 @@
 
 class AudioSourceComponent;
 class CameraComponent;
-class CharacterAnimationComponent;
-class EnemyAIComponent;
 class TerrainRendererComponent;
 class TransformComponent;
 
@@ -43,6 +43,12 @@ private:
         float scale);
     void UpdateWorld(float seconds);
     void UpdateCamera();
+    Vector3 RoadPosition(float row) const;
+    void UpdatePartyPositions();
+    void ResetJourney();
+    void BeginEncounter();
+    void UpdateEncounter(float seconds);
+    bool CreateDistantScenery();
 
     // メニューの入力領域と描画。
     GameObject* CreateButton(const char* name);
@@ -62,10 +68,33 @@ private:
     GameObjectManager m_Objects;
 
     CameraComponent* m_Camera = nullptr;
+
+    // タイトル専用の横追従ビューと、シャドウの中心。
+    Matrix4x4 m_TitleView{};
+    Vector3 m_TitleShadowFocus{};
+
     TerrainRendererComponent* m_Terrain = nullptr;
-    EnemyAIComponent* m_EnemyAI = nullptr;
-    TransformComponent* m_NpcTransform = nullptr;
-    CharacterAnimationComponent* m_NpcAnimation = nullptr;
+    // ワールド演出とメニューの状態は独立させる。
+    enum class JourneyPhase
+    {
+        Walking,
+        Encounter,
+        FadeOut,
+        FadeIn
+    };
+
+    std::array<GameObject*, 3> m_Party{};
+    GameObject* m_Enemy = nullptr;
+    TransformComponent* m_Tree = nullptr;
+    JourneyPhase m_JourneyPhase = JourneyPhase::Walking;
+    float m_LeadRow = 0.0f;
+    float m_EncounterRow = 0.0f;
+    float m_EncounterTime = 0.0f;
+    float m_WorldFade = 0.0f;
+    bool m_EncounterPlayed = false;
+    Vector3 m_EnemyStart{};
+    Vector3 m_EnemyStop{};
+    std::mt19937 m_Random{ std::random_device{}() };
 
     GameObject* m_StartButton = nullptr;
     GameObject* m_ExitButton = nullptr;
@@ -79,11 +108,13 @@ private:
     // タイトル用の夕空。
     Microsoft::WRL::ComPtr<ID3D11ShaderResourceView> m_SkyGradient;
 
+    // 奥から順に、遠い山・丘と城・手前の木立。
+    std::array<Microsoft::WRL::ComPtr<ID3D11ShaderResourceView>, 3>
+        m_DistantSceneryLayers;
+
     TitleSceneState m_State = TitleSceneState::Idle;
     float m_WorldTime = 0.0f;
     float m_TransitionTime = 0.0f;
-    float m_EnemyWait = 0.0f;
-    bool m_EnemyHasActed = false;
 };
 
 REGISTER_CLASS(TitleScene)

@@ -4,18 +4,17 @@
 #include <array>
 #include <cmath>
 #include <cstdint>
+#include <initializer_list>
+#include <string_view>
+#include <vector>
 
 #include <Windows.h>
 
 #include "AnimatorComponent.h"
 #include "AudioSourceComponent.h"
 #include "CameraComponent.h"
-#include "CharacterAnimationComponent.h"
-#include "CharacterStatusComponent.h"
-#include "EnemyAIComponent.h"
 #include "FontRenderer.h"
 #include "GrassRendererComponent.h"
-#include "GridPositionComponent.h"
 #include "ModelComponent.h"
 #include "Renderer.h"
 #include "ResourceManager.h"
@@ -23,6 +22,7 @@
 #include "SpriteRenderer.h"
 #include "TerrainRendererComponent.h"
 #include "TransformComponent.h"
+#include "Texture.h"
 #include "UIButtonComponent.h"
 #include "UIRectComponent.h"
 #include "Window.h"
@@ -30,15 +30,20 @@
 namespace
 {
     constexpr int MapWidth = 16;
-    constexpr int MapHeight = 15;
+    constexpr int MapHeight = 34;
     constexpr float CellSize = 2.0f;
     constexpr float FadeDuration = 0.8f;
+    constexpr float FirstRow = 5.5f;
+    constexpr float FinalRow = 30.0f;
+    constexpr float RowsPerSecond = 0.96f;
+    constexpr float LoopFadeSeconds = 0.34f;
+    constexpr float EncounterSeconds = 3.45f;
     constexpr float Pi = 3.14159265359f;
 
-    constexpr wchar_t TitleText[] = L"ƒOƒŠƒbƒhEƒAƒhƒxƒ“ƒ`ƒƒ[";
-    constexpr wchar_t SubtitleText[] = L"\ ‚Ü‚¾Œ©‚Ê¢ŠE‚ğA•à‚¢‚Ä‚¢‚­ \";
+    constexpr wchar_t TitleText[] = L"ã‚°ãƒªãƒƒãƒ‰ãƒ»ã‚¢ãƒ‰ãƒ™ãƒ³ãƒãƒ£ãƒ¼";
+    constexpr wchar_t SubtitleText[] = L"â€• ã¾ã è¦‹ã¬ä¸–ç•Œã‚’ã€æ­©ã„ã¦ã„ã â€•";
 
-    // ”z’u‚Í1280~720Šî€B“ü—ÍÀ•W‚Æ•`‰æÀ•W‚É“¯‚¶”{—¦‚ğg‚¤B
+    // é…ç½®ã¯1280Ã—720åŸºæº–ã€‚å…¥åŠ›åº§æ¨™ã¨æç”»åº§æ¨™ã«åŒã˜å€ç‡ã‚’ä½¿ã†ã€‚
     struct MenuLayout
     {
         float ScaleX;
@@ -63,12 +68,52 @@ namespace
         };
     }
 
+    // åœ°å½¢ã¨æ—…äººã®ãƒ«ãƒ¼ãƒˆã¯åŒã˜é“è·¯å®šç¾©ã‚’ä½¿ç”¨ã™ã‚‹ã€‚
+    constexpr int RoadFirstColumn(int row)
+    {
+        // é•·ã„é“ã«ç·©ã„æ›²ãŒã‚Šã‚’ä½œã‚‹ã€‚åœ°å½¢ã¨éšŠåˆ—ã¯åŒã˜å®šç¾©ã‚’å‚ç…§ã™ã‚‹ã€‚
+        if (row < 9)  return 7;
+        if (row < 15) return 8;
+        if (row < 21) return 9;
+        if (row < 27) return 8;
+        return 7;
+    }
+
+    void FaceDirection(TransformComponent& transform, const Vector3& direction)
+    {
+        if (direction.x != 0.0f || direction.z != 0.0f)
+        {
+            auto rotation = transform.GetRotation();
+            rotation.y = std::atan2(direction.x, direction.z);
+            transform.SetRotation(rotation);
+        }
+    }
+
+    void PlayClip(GameObject* actor, bool loop, std::initializer_list<AnimationID> clips)
+    {
+        auto* animator = actor ? actor->GetComponent<AnimatorComponent>() : nullptr;
+        if (!animator)
+        {
+            return;
+        }
+
+        // ã‚¯ãƒªãƒƒãƒ—åã¯ç™»éŒ²æ¸ˆã¿IDã‹ã‚‰é¸ã³ã€ãƒ¢ãƒ‡ãƒ«ã”ã¨ã®ä¸è¶³ã«å‚™ãˆã‚‹ã€‚
+        for (const auto clip : clips)
+        {
+            if (animator->HasAnimation(clip))
+            {
+                animator->PlayAnimation(clip, loop, 0.10f);
+                return;
+            }
+        }
+    }
+
     UIButtonComponent* GetButton(GameObject* object)
     {
         return object ? object->GetComponent<UIButtonComponent>() : nullptr;
     }
 
-    // ŠO•”‰æ‘œ‚È‚µ‚Å‹éŒ`EƒOƒ‰ƒf[ƒVƒ‡ƒ“‚ğ•`‚­‚½‚ß‚Ì¬‚³‚ÈƒeƒNƒXƒ`ƒƒB
+    // å¤–éƒ¨ç”»åƒãªã—ã§çŸ©å½¢ãƒ»ã‚°ãƒ©ãƒ‡ãƒ¼ã‚·ãƒ§ãƒ³ã‚’æããŸã‚ã®å°ã•ãªãƒ†ã‚¯ã‚¹ãƒãƒ£ã€‚
     bool CreateStripTexture(
         const std::uint32_t* pixels,
         UINT width,
@@ -111,12 +156,17 @@ void TitleScene::Initialize()
     m_State = TitleSceneState::Idle;
     m_WorldTime = 0.0f;
     m_TransitionTime = 0.0f;
-    m_EnemyWait = 0.0f;
-    m_EnemyHasActed = false;
+    m_JourneyPhase = JourneyPhase::Walking;
+    m_WorldFade = 0.0f;
 
     if (!CreateUITextures())
     {
         OutputDebugStringA("[TitleScene] UI texture creation failed.\n");
+    }
+
+    if (!CreateDistantScenery())
+    {
+        OutputDebugStringA("[TitleScene] Distant scenery creation failed.\n");
     }
 
     CreateWorld();
@@ -125,8 +175,9 @@ void TitleScene::Initialize()
     LayoutButtons();
     CreateAudio();
 
-    // ƒ‚ƒfƒ‹AGridÀ•WAÄ¶ƒNƒŠƒbƒv‚ğİ’è‚µ‚Ä‚©‚ç‰Šú‰»‚·‚éB
+    // ãƒ¢ãƒ‡ãƒ«ã€Gridåº§æ¨™ã€å†ç”Ÿã‚¯ãƒªãƒƒãƒ—ã‚’è¨­å®šã—ã¦ã‹ã‚‰åˆæœŸåŒ–ã™ã‚‹ã€‚
     m_Objects.Initialize();
+    ResetJourney();
     UpdateCamera();
 
     if (m_Bgm)
@@ -137,7 +188,7 @@ void TitleScene::Initialize()
 
 void TitleScene::Finalize()
 {
-    // Grass/Terrain‚ÌQÆæ‚ÍA‚»‚ê‚ğg‚¤Component‚ÌŒã‚É‰ğ•ú‚·‚éB
+    // Grass/Terrainã®å‚ç…§å…ˆã¯ã€ãã‚Œã‚’ä½¿ã†Componentã®å¾Œã«è§£æ”¾ã™ã‚‹ã€‚
     m_Objects.Clear();
     m_VisibleTexture.Finalize();
     m_VisibleMap.Clear();
@@ -147,12 +198,16 @@ void TitleScene::Finalize()
     m_SolidTexture.Reset();
     m_LeftGradient.Reset();
     m_SkyGradient.Reset();
+    for (auto& layer : m_DistantSceneryLayers)
+    {
+        layer.Reset();
+    }
+    m_Party.fill(nullptr);
 
     m_Camera = nullptr;
     m_Terrain = nullptr;
-    m_EnemyAI = nullptr;
-    m_NpcTransform = nullptr;
-    m_NpcAnimation = nullptr;
+    m_Enemy = nullptr;
+    m_Tree = nullptr;
     m_StartButton = nullptr;
     m_ExitButton = nullptr;
     m_HoveredButton = nullptr;
@@ -182,7 +237,7 @@ GameObject* TitleScene::CreateModel(
         return nullptr;
     }
 
-    // Œš•¨‚È‚ÇAƒ‚ƒfƒ‹©g‚Ìƒ}ƒeƒŠƒAƒ‹‚ğg‚¤ê‡‚Í–¢w’è‚É‚·‚éB
+    // å»ºç‰©ãªã©ã€ãƒ¢ãƒ‡ãƒ«è‡ªèº«ã®ãƒãƒ†ãƒªã‚¢ãƒ«ã‚’ä½¿ã†å ´åˆã¯æœªæŒ‡å®šã«ã™ã‚‹ã€‚
     if (texturePath)
     {
         model->SetTexture(0, texturePath);
@@ -202,22 +257,22 @@ void TitleScene::CreateWorld()
     m_Camera->SetFarClip(100.0f);
 
     DirectionalLight sun;
-    sun.Direction = Vector3(-0.65f, -0.46f, 0.45f);
-    sun.LightColor = Color(1.0f, 0.84f, 0.64f, 1.0f);
-    sun.Intensity = 0.9f;
+    sun.Direction = Vector3(-0.55f, -0.95f, 0.45f);
+    sun.LightColor = Color(1.0f, 0.95f, 0.82f, 1.0f);
+    sun.Intensity = 0.98f;
     Renderer::SetDirectionalLight(sun);
-    Renderer::SetAmbientLight(Color(0.23f, 0.24f, 0.29f, 1.0f));
+    Renderer::SetAmbientLight(Color(0.36f, 0.38f, 0.42f, 1.0f));
 
     if (!m_Grid.Initialize(MapWidth, MapHeight, CellSize))
     {
         return;
     }
 
-    // ¬‹K–Í‚ÈGrass/Dirtƒ}ƒbƒv‚ğ‘g‚İA’†‰›‰E‚Ö‘±‚­“y‚Ì“¹‚ğì‚éB
+    // å°è¦æ¨¡ãªGrass/Dirtãƒãƒƒãƒ—ã‚’çµ„ã¿ã€ä¸­å¤®å³ã¸ç¶šãåœŸã®é“ã‚’ä½œã‚‹ã€‚
     for (int y = 0; y < MapHeight; ++y)
     {
-        // è‘O‚©‚ç’†Œi‚Ü‚Å‚Í’¼üBNPC‚Ì•às‹æŠÔ‚ğ‰ß‚¬‚Ä‚©‚ç‰E‚Ö‹È‚°‚éB
-        const int roadX = 8 + (y >= 9 ? 1 : 0) + (y >= 12 ? 1 : 0);
+        // æ‰‹å‰ã‹ã‚‰ä¸­æ™¯ã¾ã§ã¯ç›´ç·šã€‚NPCã®æ­©è¡ŒåŒºé–“ã‚’éãã¦ã‹ã‚‰å³ã¸æ›²ã’ã‚‹ã€‚
+        const int roadX = RoadFirstColumn(y);
         for (int x = 0; x < MapWidth; ++x)
         {
             TerrainCellData cell{};
@@ -252,8 +307,8 @@ void TitleScene::CreateWorld()
         OutputDebugStringA("[TitleScene] Terrain build failed.\n");
     }
 
-    // Šù‘¶GrassƒVƒF[ƒ_[—p‚ÉA‘SƒZƒ‹Visible‚ÌŒÅ’èƒeƒNƒXƒ`ƒƒ‚ğ“n‚·B
-    // ƒvƒŒƒCƒ„[‹ŠE‚ÌŒvZ‚âA–ˆƒtƒŒ[ƒ€‚ÌƒAƒbƒvƒ[ƒh‚Ís‚í‚È‚¢B
+    // æ—¢å­˜Grassã‚·ã‚§ãƒ¼ãƒ€ãƒ¼ç”¨ã«ã€å…¨ã‚»ãƒ«Visibleã®å›ºå®šãƒ†ã‚¯ã‚¹ãƒãƒ£ã‚’æ¸¡ã™ã€‚
+    // ãƒ—ãƒ¬ã‚¤ãƒ¤ãƒ¼è¦–ç•Œã®è¨ˆç®—ã‚„ã€æ¯ãƒ•ãƒ¬ãƒ¼ãƒ ã®ã‚¢ãƒƒãƒ—ãƒ­ãƒ¼ãƒ‰ã¯è¡Œã‚ãªã„ã€‚
     if (terrainBuilt &&
         m_VisibleMap.Initialize(m_TerrainData) &&
         m_VisibleTexture.Initialize(Renderer::GetDevice(), MapWidth, MapHeight))
@@ -279,98 +334,118 @@ void TitleScene::CreateWorld()
         }
     }
 
-    // NPC‚Ì•àsƒ‹[ƒg‚æ‚è‰œA“¹‚Ì‰Eè‚ÉŒš•¨‚ğ’u‚­B
-    constexpr GridPosition houseCell{ 6, 10 };
-
-    auto* house = CreateModel(
-        "TitleHouse",
-        "Assets/Models/field/House_1.fbx",
-        nullptr,
-        m_Grid.GridToWorld(houseCell),
-        1.0f);
-
-    if (house)
+    // FBXã‚’è¿½åŠ ã™ã‚‹ã¨ãã¯ã€ã“ã®è¡¨ã«ãƒ‘ã‚¹ã¨é…ç½®ã‚’1è¡Œè¿½åŠ ã™ã‚‹ã€‚
+    struct Scenery
     {
-        auto* transform = house->GetComponent<TransformComponent>();
-        transform->SetRotation(-1.6f, 0.0f, 0.0f);
-        m_Grid.SetCellType(houseCell, GridCellType::Blocked);
-    }
+        const char* Name;
+        const char* Model;
+        const char* Texture;
+        const char* SecondTexture;
+        GridPosition Cell;
+        float Scale;
+        float Pitch;
+        float Yaw;
+    };
 
-    auto* forest = CreateModel(
-        "TitleForest", "Assets/Models/Nature/NormalTree_1.fbx",
-        "Assets/Models/Nature/BirchTree_Bark.png",
-        m_Grid.GridToWorld({ 5, 11 }), 1.0f);
-
-    forest->GetComponent<ModelComponent>()->SetTexture(
-		1, "Assets/Models/Nature/Grass.png");
-
-	forest->GetComponent<TransformComponent>()->SetRotation(-1.6f, 0.0f, 0.0f);
-
-    // ‰Eè‘O‚Ì‘’n‚ÉŠâ‚ğ’u‚­B•`‰æˆÊ’u‚Æ“–‚½‚è”»’è‚Í“¯‚¶ƒ}ƒX‚ğg‚¤B
-    constexpr GridPosition rockCell{ 5, 5 };
-
-    if (auto* rock = CreateModel(
-        "TitleRock",
-        "Assets/Models/Nature/Rock_1.fbx",
-        "Assets/Models/Nature/Rocks.png",
-        m_Grid.GridToWorld(rockCell),
-        2.0f))
+    const Scenery scenery[] =
     {
-        rock->GetComponent<TransformComponent>()->SetRotation(-1.6f, 0.0f, 0.0f);
-        m_Grid.SetCellType(rockCell, GridCellType::Blocked);
-    }
+        // é“ã®å¥¥å´ã€‚å®¶ã¨æœ¨ã‚’å°‘ã—ãšã‚‰ã—ã€å±‹æ ¹ã¨æ¨¹å† ã‚’é‡ã­ã™ããªã„ã€‚
+        {"TitleHouse", "Assets/Models/field/House_2.fbx",
+         nullptr, nullptr, {6, 10}, 2.0f, -1.6f, -1.6f},
 
-    // Šù‘¶‚ÌWarriorƒ‚ƒfƒ‹‚ğA“¹‚ğ•à‚­‰¼NPC‚Æ‚µ‚Äg‚¤B
-    auto* npc = CreateModel(
-        "TitleTraveler", "Assets/Models/Character/Player/Warrior.fbx",
-        "Assets/Models/Character/Player/Warrior_Texture.png",
-        Vector3(18.0f, 0.0f, 12.0f), 0.01f);
+        {"TitleForest", "Assets/Models/Nature/NormalTree_1.fbx",
+         "Assets/Models/Nature/BirchTree_Bark.png",
+         "Assets/Models/Nature/Grass.png", {5, 12}, 1.0f, -1.6f, 0.0f},
 
-    if (npc)
+        {"TitleRock", "Assets/Models/Nature/Rock_1.fbx",
+         "Assets/Models/Nature/Rocks.png",
+         nullptr, {5, 5}, 2.0f, -1.6f, 0.0f},
+
+         // ä¸­ç›¤ã€œå¾ŒåŠã«ã‚‚è¦‹ã›å ´ã‚’ç½®ãã€æ¨ªè¿½å¾“ã§èƒŒæ™¯ã«å¤‰åŒ–ã‚’å‡ºã™ã€‚
+         {"TitleTreeMiddle", "Assets/Models/Nature/NormalTree_1.fbx",
+          "Assets/Models/Nature/BirchTree_Bark.png",
+          "Assets/Models/Nature/Grass.png", {6, 17}, 0.85f, -1.6f, 0.5f},
+
+         {"TitleWaysideHouse", "Assets/Models/field/House_1.fbx",
+          nullptr, nullptr, {5, 23}, 2.0f, -1.6f, 0.25f},
+
+         {"TitleTreeLate", "Assets/Models/Nature/NormalTree_1.fbx",
+          "Assets/Models/Nature/BirchTree_Bark.png",
+          "Assets/Models/Nature/Grass.png", {5, 26}, 1.15f, -1.6f, -0.4f},
+
+         {"TitleRockLate", "Assets/Models/Nature/Rock_2.fbx",
+          "Assets/Models/Nature/Rocks.png",
+          nullptr, {7, 24}, 2.0f, -1.6f, 0.5f},
+
+          // ç›®éš ã—ç”¨ã€‚é“ã‚ˆã‚Š+Xå´ã«ç½®ãã€ã‚«ãƒ¡ãƒ©ã¨ã®é–“ã«å¹¹ã‚’å…¥ã‚Œã‚‹ã€‚
+          {"TitleLoopEndTree", "Assets/Models/Nature/MapleTree_1.fbx",
+           "Assets/Models/Nature/MapleTree_Bark.png",
+           "Assets/Models/Nature/MapleTree_Leaves.png", {11, 31}, 2.2f, -1.6f, 0.0f},
+
+           // ç›®éš ã—ç”¨ã€‚é“ã‚ˆã‚Š+Xå´ã«ç½®ãã€ã‚«ãƒ¡ãƒ©ã¨ã®é–“ã«å¹¹ã‚’å…¥ã‚Œã‚‹ã€‚
+          {"TitleLoopEndRock", "Assets/Models/Nature/Rock_3.fbx",
+           "Assets/Models/Nature/Rocks.png",
+           nullptr, {12, 32}, 4.0f, -1.6f, 0.0f},
+
+
+           // æš—è»¢æ˜ã‘ã«ã‚‚å‰æ™¯ã‚’ç½®ãã€ç§»å‹•å†é–‹æ™‚ã«æœ¨ã®è„‡ã‹ã‚‰å‡ºã¦ãã‚‹æ§‹å›³ã«ã™ã‚‹ã€‚
+           {"TitleLoopStartTree", "Assets/Models/Nature/MapleTree_1.fbx",
+            "Assets/Models/Nature/MapleTree_Bark.png",
+            "Assets/Models/Nature/MapleTree_Leaves.png", {11, 6}, 1.75f, -1.6f, 0.3f}
+    };
+
+    for (const auto& item : scenery)
     {
-        auto* model = npc->GetComponent<ModelComponent>();
-        model->SetTexture(
-            1, "Assets/Models/Character/Player/Warrior_Sword_Texture.png");
-
-        m_NpcTransform = npc->GetComponent<TransformComponent>();
-        m_NpcAnimation = npc->AddComponent<CharacterAnimationComponent>();
-        m_NpcAnimation->SetIdleAnimation(AnimationID::Idle);
-        m_NpcAnimation->SetMoveAnimation(AnimationID::Walk);
-    }
-
-    // “G‚Í–{•Ò‚Æ“¯‚¶GridˆÚ“®E„‰ñAI‚Å“®‚­B
-    constexpr GridPosition enemySpawn{ 6, 7 };
-    auto* enemy = CreateModel(
-        "TitleMonster", "Assets/Models/Enemy/Big_FBX/Bunny.fbx",
-        "Assets/Models/Enemy/Atlas_Monsters.png",
-        m_Grid.GridToWorld(enemySpawn), 0.01f);
-
-    if (enemy)
-    {
-        enemy->SetTag(Tag::Enemy);
-
-        auto* grid = enemy->AddComponent<GridPositionComponent>();
-        grid->SetGridMap(&m_Grid);
-
-        if (!grid->SetGridPosition(enemySpawn))
+        auto* object = CreateModel(item.Name, item.Model, item.Texture,
+            m_Grid.GridToWorld(item.Cell), item.Scale);
+        if (!object)
         {
-            enemy->Destroy();
-            return;
+            continue;
         }
 
-        auto* status = enemy->AddComponent<CharacterStatusComponent>();
-        status->SetMaxHP(5);
-        status->SetAgility(1);
-
-        auto* animation = enemy->AddComponent<CharacterAnimationComponent>();
-        animation->SetIdleAnimation(AnimationID::Idle);
-        animation->SetMoveAnimation(AnimationID::Walk);
-
-        m_EnemyAI = enemy->AddComponent<EnemyAIComponent>();
-        EnemyAIParameter parameter{};
-        parameter.TerritoryRange = 2;
-        m_EnemyAI->SetParameter(parameter);
+        object->GetComponent<TransformComponent>()->SetRotation(
+            item.Pitch, item.Yaw, 0.0f);
+        if (std::string_view(item.Name) == "TitleForest")
+        {
+            m_Tree = object->GetComponent<TransformComponent>();
+        }
+        if (item.SecondTexture)
+        {
+            object->GetComponent<ModelComponent>()->SetTexture(1, item.SecondTexture);
+        }
+        m_Grid.SetCellType(item.Cell, GridCellType::Blocked);
     }
+
+    // æœ¬ç·¨ã§ä½¿ã£ã¦ã„ã‚‹ãƒ¢ãƒ‡ãƒ«ã‹ã‚‰ã€å…ˆé ­ãƒ»ä¸­è¡›ãƒ»å¾Œè¡›ã‚’ä½œã‚‹ã€‚
+    m_Party[0] = CreateModel(
+        "TitleWarrior", "Assets/Models/Character/Player/Warrior.fbx",
+        "Assets/Models/Character/Player/Warrior_Texture.png",
+        RoadPosition(FirstRow), 0.01f);
+    if (m_Party[0])
+    {
+        m_Party[0]->GetComponent<ModelComponent>()->SetTexture(
+            1, "Assets/Models/Character/Player/Warrior_Sword_Texture.png");
+    }
+
+    m_Party[1] = CreateModel(
+        "TitleRanger", "Assets/Models/Character/Player/Ranger.fbx",
+        "Assets/Models/Character/Player/Ranger_Texture.png",
+        RoadPosition(FirstRow - 0.83f), 0.01f);
+    if (m_Party[1])
+    {
+        m_Party[1]->GetComponent<ModelComponent>()->SetTexture(
+            1, "Assets/Models/Character/Player/Ranger_Bow_Texture.png");
+    }
+
+    m_Party[2] = CreateModel(
+        "TitleWizard", "Assets/Models/Character/Player/Wizard.fbx",
+        "Assets/Models/Character/Player/Wizard_Texture.png",
+        RoadPosition(FirstRow - 1.66f), 0.01f);
+
+    m_Enemy = CreateModel(
+        "TitleMonster", "Assets/Models/Enemy/Big_FBX/Bunny.fbx",
+        "Assets/Models/Enemy/Atlas_Monsters.png",
+        RoadPosition(FirstRow), 0.01f);
 }
 
 void TitleScene::UpdateCamera()
@@ -386,77 +461,232 @@ void TitleScene::UpdateCamera()
         return;
     }
 
-    // ’‹“_‚ğŒÅ’è‚µA24•büŠú‚Å¶‰E‚É‚ä‚Á‚­‚èU‚éB
-    const Vector3 target(15.0f, 1.3f, 15.0f);
-    constexpr float distance = 16.0f;
-    // X‚Íã‰ºB0‚Å…•½A³‚Ì’l‚ÅŒ©‰º‚ë‚·B
-    constexpr float pitch = 0.27f;
+    // å…ˆé ­ã‚ˆã‚Šå°‘ã—å¾Œã‚ã‚’ç”»é¢ä¸­å¤®ã«ç½®ãã€éšŠåˆ—ã‚’ä¸­å¤®å³ã«è¦‹ã›ã‚‹ã€‚
+    const Vector3 roadCenter = RoadPosition(m_LeadRow + 1.0f);
+    const Vector3 target = roadCenter + Vector3(0.0f, 1.10f, 0.0f);
 
-    // Y‚Í¶‰EBŠî€Šp‚ğ’†S‚É24•büŠú‚Å‚ä‚Á‚­‚è—h‚ç‚·B
-    const float yaw = 0.14f
-        + 0.17f * std::sin(m_WorldTime * (2.0f * Pi / 24.0f));
+    // é€²è¡Œæ–¹å‘ã¯ãƒ¯ãƒ¼ãƒ«ãƒ‰Zã€‚-Xå´ã‹ã‚‰è¦‹ã‚‹ã¨ç”»é¢ä¸Šã§ã¯å·¦ã‹ã‚‰å³ã¸é€²ã‚€ã€‚
+    constexpr float sideDistance = 10.0f;
+    constexpr float cameraHeight = 2.3f;
+    constexpr float bobAmplitude = 0.075f;
+    constexpr float rowsPerBob = 0.62f;
 
-    // ƒJƒƒ‰ˆÊ’u‚ğ‹‚ß‚és—ñ‚É‚àATransform‚É‚à“¯‚¶‰ñ“]‚ğg—p‚·‚éB
-    const Matrix4x4 rotation =
-        Matrix4x4::CreateFromYawPitchRoll(yaw, pitch, 0.0f);
+    // çµŒéæ™‚é–“ã§ã¯ãªãç§»å‹•è·é›¢ã‚’ä½¿ã†ã€‚é­é‡ä¸­ã¯åŒã˜é«˜ã•ã§æ­¢ã¾ã‚‹ã€‚
+    const float walkedRows = m_LeadRow - FirstRow;
+    const float bob = bobAmplitude *
+        std::sin(walkedRows * (2.0f * Pi / rowsPerBob));
 
-    // CameraComponent::GetViewMatrix()‚Æ“¯‚¶+ZŠî€‚Å‘O•û‚ğ‹‚ß‚éB
-    const Vector3 forward = Vector3::TransformNormal(
-        Vector3(0.0f, 0.0f, 1.0f), rotation);
-    const Vector3 eye = target - forward * distance;
+    const Vector3 eye = roadCenter +
+        Vector3(sideDistance, cameraHeight + bob, -0.25f);
 
-    // ³‚Ìpitch‚Å‰º‚ğŒü‚­‚½‚ßAeye‚Í’‹“_‚æ‚èã‚É—ˆ‚éB
+    m_TitleView = Matrix4x4(DirectX::XMMatrixLookAtRH(
+        eye, target, Vector3(0.0f, 1.0f, 0.0f)));
+
     transform->SetPosition(eye);
-    transform->SetRotation(-pitch, yaw + 3.1f, 0.0f);
 
+    // å½±ã¨Terrainã®è·é›¢åˆ¤å®šã‚‚ã€ç§»å‹•ã—ãŸã‚«ãƒ¡ãƒ©ã«è¿½å¾“ã•ã›ã‚‹ã€‚
+    m_TitleShadowFocus = RoadPosition(m_LeadRow);
     if (m_Terrain)
     {
         m_Terrain->SetCameraPosition(eye);
     }
 }
 
-void TitleScene::UpdateWorld(float seconds)
+Vector3 TitleScene::RoadPosition(float row) const
 {
-    // NPC‚Í“¹‚Ì’Z‚¢‹æŠÔ‚ğ‰•œ‚µA—¼’[‚Åˆê“x—§‚¿~‚Ü‚éB
-    if (m_NpcTransform && m_NpcAnimation)
+    row = (std::clamp)(row, 0.0f, static_cast<float>(MapHeight - 1));
+    const int before = static_cast<int>(row);
+    const int after = (std::min)(before + 1, MapHeight - 1);
+    const auto center = [this](int y)
+        {
+            const int x = RoadFirstColumn(y);
+            return (m_Grid.GridToWorld({ x, y }) + m_Grid.GridToWorld({ x + 1, y })) * 0.5f;
+        };
+
+    // åŒã˜é“è·¯å®šç¾©ã‹ã‚‰å„è¡Œã®ä¸­å¿ƒã‚’è£œé–“ã™ã‚‹ã€‚
+    const auto start = center(before);
+    return start + (center(after) - start) * (row - before);
+}
+
+void TitleScene::UpdatePartyPositions()
+{
+    for (std::size_t i = 0; i < m_Party.size(); ++i)
     {
-        const float phase = std::fmod(m_WorldTime, 10.0f);
-        const bool outbound = phase >= 1.0f && phase < 5.0f;
-        const bool inbound = phase >= 6.0f;
-
-        float distance = 0.0f;
-        if (outbound)
+        if (!m_Party[i])
         {
-            distance = phase - 1.0f;
-            m_NpcTransform->SetRotation(0.0f, 0.0f, 0.0f);
-        }
-        else if (inbound)
-        {
-            distance = 10.0f - phase;
-            m_NpcTransform->SetRotation(0.0f, Pi, 0.0f);
-        }
-        else if (phase >= 5.0f)
-        {
-            distance = 4.0f;
+            continue;
         }
 
-        m_NpcTransform->SetPosition(Vector3(18.0f, 0.0f, 12.0f + distance));
-        m_NpcAnimation->ChangeState(outbound || inbound
-            ? CharacterAnimationState::Move
-            : CharacterAnimationState::Idle);
+        const float row = m_LeadRow - 0.83f * static_cast<float>(i);
+        const auto center = RoadPosition(row);
+        auto position = center;
+        // å¾Œç¶šã‚’å°‘ã—å·¦å³ã«ãšã‚‰ã—ã¦ã€èƒŒå¾Œã®ãƒ¡ãƒ³ãƒãƒ¼ã‚‚è¦‹ãˆã‚‹ã‚ˆã†ã«ã™ã‚‹ã€‚
+        position.x += i == 1 ? 0.32f : (i == 2 ? -0.32f : 0.0f);
+        auto* transform = m_Party[i]->GetComponent<TransformComponent>();
+        transform->SetPosition(position);
+        FaceDirection(*transform, RoadPosition(row + 0.15f) - center);
+    }
+}
+
+void TitleScene::ResetJourney()
+{
+    m_LeadRow = FirstRow;
+    m_EncounterPlayed = false;
+    m_EncounterTime = 0.0f;
+    // å»¶é•·ã—ãŸé“ã®ä¸­ã»ã©ã§ã€æ¯å‘¨ç•°ãªã‚‹åœ°ç‚¹ã«æ•µã‚’å‡ºã™ã€‚
+    m_EncounterRow = 
+        std::uniform_real_distribution<float>(12.0f, 19.0f)(m_Random);
+
+    if (m_Enemy)
+    {
+        m_Enemy->SetActive(false);
     }
 
-    // ƒ^ƒCƒgƒ‹‘¤‚ÌŒv‚Å“G‚Ìs“®‚ğŠJn‚µAs“®’†‚ÍƒŠƒZƒbƒg‚µ‚È‚¢B
-    if (m_EnemyAI && (!m_EnemyHasActed || m_EnemyAI->IsActionFinished()))
+    UpdatePartyPositions();
+    for (auto* actor : m_Party)
     {
-        m_EnemyWait += seconds;
-        if (m_EnemyWait >= 0.7f)
+        PlayClip(actor, true, { AnimationID::Walk, AnimationID::Run, AnimationID::Idle });
+    }
+}
+
+void TitleScene::BeginEncounter()
+{
+    m_EncounterPlayed = true;
+    if (!m_Party[0] || !m_Enemy)
+    {
+        return;
+    }
+
+    m_JourneyPhase = JourneyPhase::Encounter;
+    m_EncounterTime = 0.0f;
+
+    const auto leader = RoadPosition(m_LeadRow);
+    m_EnemyStop = RoadPosition(m_LeadRow + 1.0f);
+    m_EnemyStart = m_EnemyStop + Vector3(-3.1f, 0.0f, 0.15f);
+    auto* transform = m_Enemy->GetComponent<TransformComponent>();
+    transform->SetPosition(m_EnemyStart);
+    FaceDirection(*transform, m_EnemyStop - m_EnemyStart);
+
+    m_Enemy->SetActive(true);
+    PlayClip(m_Enemy, true, { AnimationID::Walk, AnimationID::Idle });
+
+    for (auto* actor : m_Party)
+    {
+        PlayClip(actor, true,
+            { AnimationID::IdleWeapon, AnimationID::IdleAttacking, AnimationID::Idle });
+        if (actor)
         {
-            m_EnemyWait = 0.0f;
-            m_EnemyAI->ResetAction();
-            m_EnemyAI->Act();
-            m_EnemyHasActed = true;
+            auto* partyTransform = actor->GetComponent<TransformComponent>();
+            FaceDirection(*partyTransform, m_EnemyStop - partyTransform->GetPosition());
         }
+    }
+
+    FaceDirection(*m_Party[0]->GetComponent<TransformComponent>(), m_EnemyStop - leader);
+}
+
+void TitleScene::UpdateEncounter(float seconds)
+{
+    const float previous = m_EncounterTime;
+    m_EncounterTime += seconds;
+
+    const auto crossed = [previous, this](float at)
+        {
+            return previous < at && m_EncounterTime >= at;
+        };
+
+    constexpr float ApproachEnd = 0.62f;
+    auto* enemyTransform = m_Enemy->GetComponent<TransformComponent>();
+    if (previous < ApproachEnd)
+    {
+        const float t = (std::min)(m_EncounterTime / ApproachEnd, 1.0f);
+        enemyTransform->SetPosition(m_EnemyStart + (m_EnemyStop - m_EnemyStart) * t);
+    }
+
+    if (crossed(ApproachEnd))
+    {
+        FaceDirection(*enemyTransform, RoadPosition(m_LeadRow) - m_EnemyStop);
+        PlayClip(m_Enemy, false,
+            { AnimationID::BiteFront, AnimationID::Punch, AnimationID::Weapon });
+    }
+    if (crossed(0.95f))
+    {
+        PlayClip(m_Party[0], false, { AnimationID::Damage2 });
+    }
+    if (crossed(1.27f))
+    {
+        PlayClip(m_Enemy, true, { AnimationID::Idle });
+        PlayClip(m_Party[0], false,
+            { AnimationID::Attack, AnimationID::AttackFast, AnimationID::Punch });
+    }
+    if (crossed(1.65f))
+    {
+        PlayClip(m_Enemy, false, { AnimationID::HitRecieve, AnimationID::HitReact });
+    }
+    if (crossed(2.03f))
+    {
+        PlayClip(m_Enemy, false, { AnimationID::Death });
+        PlayClip(m_Party[0], true,
+            { AnimationID::IdleWeapon, AnimationID::IdleAttacking, AnimationID::Idle });
+    }
+
+    if (m_EncounterTime >= EncounterSeconds)
+    {
+        // é€€å ´ã¯è¦‹ãŸç›®ã®çŠ¶æ…‹ã ã‘ã‚’åˆ‡ã‚Šæ›¿ãˆã‚‹ã€‚æ¬¡å‘¨ã§å†ç™»å ´ã™ã‚‹ã€‚
+        m_Enemy->SetActive(false);
+        m_JourneyPhase = JourneyPhase::Walking;
+        for (auto* actor : m_Party)
+        {
+            PlayClip(actor, true, { AnimationID::Walk, AnimationID::Run, AnimationID::Idle });
+        }
+    }
+}
+
+void TitleScene::UpdateWorld(float seconds)
+{
+    if (m_Tree)
+    {
+        // å¹¹ã‚’ä¸­å¿ƒã«ã€ã”ãå°ã•ãæºã‚‰ã™ã€‚
+        auto rotation = m_Tree->GetRotation();
+        rotation.z = 0.012f * std::sin(m_WorldTime * 1.8f);
+        m_Tree->SetRotation(rotation);
+    }
+
+    switch (m_JourneyPhase)
+    {
+    case JourneyPhase::Walking:
+        m_LeadRow = (std::min)(m_LeadRow + RowsPerSecond * seconds, FinalRow);
+        UpdatePartyPositions();
+        if (!m_EncounterPlayed && m_LeadRow >= m_EncounterRow)
+        {
+            BeginEncounter();
+        }
+        else if (m_LeadRow >= FinalRow)
+        {
+            m_JourneyPhase = JourneyPhase::FadeOut;
+        }
+        break;
+
+    case JourneyPhase::Encounter:
+        UpdateEncounter(seconds);
+        break;
+
+    case JourneyPhase::FadeOut:
+        m_WorldFade = (std::min)(1.0f, m_WorldFade + seconds / LoopFadeSeconds);
+        if (m_WorldFade >= 1.0f)
+        {
+            // èƒŒæ™¯ãŒå®Œå…¨ã«éš ã‚ŒãŸæ™‚ç‚¹ã§ã ã‘éšŠåˆ—ã‚’é–‹å§‹ä½ç½®ã¸æˆ»ã™ã€‚
+            ResetJourney();
+            m_JourneyPhase = JourneyPhase::FadeIn;
+        }
+        break;
+
+    case JourneyPhase::FadeIn:
+        m_WorldFade = (std::max)(0.0f, m_WorldFade - seconds / LoopFadeSeconds);
+        if (m_WorldFade <= 0.0f)
+        {
+            m_JourneyPhase = JourneyPhase::Walking;
+        }
+        break;
     }
 }
 
@@ -480,7 +710,7 @@ void TitleScene::LayoutButtons()
             const auto pos = layout.Point(110.0f, y);
             const auto size = layout.Point(250.0f, 58.0f);
 
-            // ƒzƒo[‚ÅŒ©‚½–Ú‚ªLk‚µ‚Ä‚àA“ü—Í”»’è‚Ì‹éŒ`‚ÍŒÅ’è‚·‚éB
+            // ãƒ›ãƒãƒ¼ã§è¦‹ãŸç›®ãŒä¼¸ç¸®ã—ã¦ã‚‚ã€å…¥åŠ›åˆ¤å®šã®çŸ©å½¢ã¯å›ºå®šã™ã‚‹ã€‚
             rect->SetPosition(pos.x, pos.y);
             rect->SetSize(size.x, size.y);
         };
@@ -509,18 +739,18 @@ bool TitleScene::CreateUITextures()
     const bool leftGradientCreated = CreateStripTexture(
         gradient.data(), static_cast<UINT>(gradient.size()), m_LeftGradient);
 
-    // ã‚Í—‚¿’…‚¢‚½Â‡B’n•½ü‚É‹ß‚Ã‚­‚Ù‚Ç—[Ä‚¯F‚É‚·‚éB
+    // æ˜¼ã®ç©ºã€‚åœ°å¹³ç·šå´ã‚’ç™½ã«è¿‘ã¥ã‘ã¦é æ™¯ã®è¼ªéƒ­ã‚’æŸ”ã‚‰ã‹ãã™ã‚‹ã€‚
     std::array<std::uint32_t, 64> sky{};
     for (std::size_t i = 0; i < sky.size(); ++i)
     {
         const float t = static_cast<float>(i)
             / static_cast<float>(sky.size() - 1);
 
-        const auto r = static_cast<std::uint32_t>(42.0f + 180.0f * t);
-        const auto g = static_cast<std::uint32_t>(53.0f + 98.0f * t);
-        const auto b = static_cast<std::uint32_t>(94.0f + 24.0f * t);
+        const auto r = static_cast<std::uint32_t>(91.0f + 130.0f * t);
+        const auto g = static_cast<std::uint32_t>(151.0f + 81.0f * t);
+        const auto b = static_cast<std::uint32_t>(217.0f + 29.0f * t);
 
-        // DXGI_FORMAT_R8G8B8A8_UNORM‚ÌƒoƒCƒg‡‚ÅŠi”[‚·‚éB
+        // DXGI_FORMAT_R8G8B8A8_UNORMã®ãƒã‚¤ãƒˆé †ã§æ ¼ç´ã™ã‚‹ã€‚
         sky[i] = r | (g << 8) | (b << 16) | 0xFF000000u;
     }
 
@@ -528,6 +758,125 @@ bool TitleScene::CreateUITextures()
         sky.data(), 1, m_SkyGradient, static_cast<UINT>(sky.size()));
 
     return leftGradientCreated && skyCreated;
+}
+
+bool TitleScene::CreateDistantScenery()
+{
+    constexpr int Width = 640;
+    constexpr int Height = 256;
+
+    constexpr std::array<const char*, 3> layerPaths{
+        "Assets/Textures/Title/Scenery_Far.png",
+        "Assets/Textures/Title/Scenery_Middle.png",
+        "Assets/Textures/Title/Scenery_Near.png"
+    };
+
+    // 3å±¤ã§é€æ˜ãªãƒãƒƒãƒ•ã‚¡ã‚’ä½¿ã„å›ã™ã€‚ä¸Šå´ã¯ç©ºãŒé€ã‘ã‚‹ã€‚
+    std::vector<std::uint32_t> pixels(Width * Height, 0u);
+
+    const auto drawRidge = [&pixels](const auto& points, std::uint32_t color)
+        {
+            for (int x = 0; x < Width; ++x)
+            {
+                const float sample = static_cast<float>(x) / (Width - 1)
+                    * static_cast<float>(points.size() - 1);
+                const auto left = static_cast<std::size_t>(sample);
+                const auto right = (std::min)(left + 1, points.size() - 1);
+                const float t = sample - static_cast<float>(left);
+                const int top = static_cast<int>(
+                    points[left] + (points[right] - points[left]) * t);
+
+                for (int y = top; y < Height; ++y)
+                {
+                    pixels[y * Width + x] = color;
+                }
+            }
+        };
+
+    const auto fillRect = [&pixels](
+        int left, int top, int right, int bottom, std::uint32_t color)
+        {
+            for (int y = top; y < bottom; ++y)
+            {
+                for (int x = left; x < right; ++x)
+                {
+                    pixels[y * Width + x] = color;
+                }
+            }
+        };
+
+    bool allCreated = true;
+
+    for (std::size_t layer = 0; layer < layerPaths.size(); ++layer)
+    {
+        // å±¤ã”ã¨ã«PNGã‚’å·®ã—æ›¿ãˆã‚‰ã‚Œã‚‹ã€‚
+        if (::GetFileAttributesA(layerPaths[layer]) != INVALID_FILE_ATTRIBUTES)
+        {
+            const auto texture = RESOURCE_MANAGER.LoadTexture(layerPaths[layer]);
+            if (texture && texture->GetShaderResourceView())
+            {
+                m_DistantSceneryLayers[layer] = texture->GetShaderResourceView();
+                continue;
+            }
+        }
+
+        std::fill(pixels.begin(), pixels.end(), 0u);
+
+        if (layer == 0)
+        {
+            // é ã„å±±ã€‚æ˜¼ã®ç©ºã«ãªã˜ã‚€æ·¡ã„é’ç°è‰²ã€‚
+            constexpr std::array<int, 13> ridge{
+                175, 163, 174, 143, 160, 132, 150,
+                123, 142, 110, 140, 116, 152
+            };
+            drawRidge(ridge, 0xFFC1AB97u);
+        }
+        else if (layer == 1)
+        {
+            // ä¸­æ™¯ã®ä¸˜ã€‚ãã®ç¨œç·šã«åŸå£ã¨å¡”ã‚’è¼‰ã›ã‚‹ã€‚
+            constexpr std::array<int, 13> ridge{
+                202, 189, 199, 177, 192, 174, 183,
+                166, 181, 159, 158, 170, 181
+            };
+            drawRidge(ridge, 0xFFAA927Du);
+
+            constexpr std::uint32_t castleColor = 0xFF937864u;
+            fillRect(484, 136, 548, 175, castleColor);
+
+            for (const auto tower : {
+                GridPosition{493, 112},
+                GridPosition{516, 92},
+                GridPosition{539, 108} })
+            {
+                fillRect(tower.X - 6, tower.Y + 12,
+                    tower.X + 7, 175, castleColor);
+
+                for (int row = 0; row < 12; ++row)
+                {
+                    const int half = row / 2;
+                    fillRect(tower.X - half, tower.Y + row,
+                        tower.X + half + 1, tower.Y + row + 1, castleColor);
+                }
+            }
+        }
+        else
+        {
+            // æ‰‹å‰ã®æœ¨ç«‹ã€‚ä½ã‚ã«æã„ã¦åŸã¨å±±ã®ç¨œç·šã‚’æ®‹ã™ã€‚
+            constexpr std::array<int, 17> ridge{
+                219, 207, 216, 201, 210, 217, 205, 214, 202,
+                215, 207, 201, 215, 204, 200, 213, 221
+            };
+            drawRidge(ridge, 0xFF747E63u);
+        }
+
+        if (!CreateStripTexture(
+            pixels.data(), Width, m_DistantSceneryLayers[layer], Height))
+        {
+            allCreated = false;
+        }
+    }
+
+    return allCreated;
 }
 
 void TitleScene::CreateAudio()
@@ -544,7 +893,7 @@ void TitleScene::CreateAudio()
     auto* seObject = m_Objects.Create<GameObject>();
     seObject->SetName("TitleMenuSE");
     m_MenuSound = seObject->AddComponent<AudioSourceComponent>();
-    m_MenuSound->SetSoundPath(L"Assets/Sound/Œˆ’èƒ{ƒ^ƒ“‚ğ‰Ÿ‚·2.wav");
+    m_MenuSound->SetSoundPath(L"Assets/Sound/æ±ºå®šãƒœã‚¿ãƒ³ã‚’æŠ¼ã™2.wav");
     m_MenuSound->Set3D(false);
     m_MenuSound->SetLoop(false);
     m_MenuSound->SetCategory(SoundCategory::SE);
@@ -567,7 +916,7 @@ void TitleScene::BeginTransition(TitleSceneState state)
 
 void TitleScene::Update(uint64_t delta)
 {
-    // ˆÃ“]‚µ‚½ƒtƒŒ[ƒ€‚ğDraw‚Åˆê“x•\¦‚µ‚Ä‚©‚ç‘JˆÚ‚·‚éB
+    // æš—è»¢ã—ãŸãƒ•ãƒ¬ãƒ¼ãƒ ã‚’Drawã§ä¸€åº¦è¡¨ç¤ºã—ã¦ã‹ã‚‰é·ç§»ã™ã‚‹ã€‚
     if (m_State != TitleSceneState::Idle && m_TransitionTime >= FadeDuration)
     {
         if (m_State == TitleSceneState::Starting)
@@ -586,8 +935,9 @@ void TitleScene::Update(uint64_t delta)
     m_WorldTime += seconds;
     LayoutButtons();
     m_Objects.Update(delta);
-    UpdateCamera();
+    
     UpdateWorld(seconds);
+    UpdateCamera();
 
     if (m_State != TitleSceneState::Idle)
     {
@@ -621,7 +971,7 @@ void TitleScene::Update(uint64_t delta)
         hovered = m_ExitButton;
     }
 
-    // ƒ{ƒ^ƒ“‚É“ü‚Á‚½uŠÔ‚¾‚¯A¬‰¹—Ê‚Å–Â‚ç‚·B
+    // ãƒœã‚¿ãƒ³ã«å…¥ã£ãŸç¬é–“ã ã‘ã€å°éŸ³é‡ã§é³´ã‚‰ã™ã€‚
     if (hovered != m_HoveredButton)
     {
         m_HoveredButton = hovered;
@@ -675,7 +1025,7 @@ void TitleScene::DrawMenu(float opacity)
     {
         SpriteRenderer::Draw(
             m_LeftGradient.Get(), layout.Point(0.0f, 0.0f),
-            layout.Point(700.0f, 720.0f), Color(1.0f, 1.0f, 1.0f, opacity));
+            layout.Point(510.0f, 720.0f), Color(1.0f, 1.0f, 1.0f, opacity));
     }
 
     if (m_SolidTexture)
@@ -688,7 +1038,7 @@ void TitleScene::DrawMenu(float opacity)
                     layout.Point(width, height), color);
             };
 
-        rect(100.0f, 190.0f, 390.0f, 1.5f,
+        rect(100.0f, 190.0f, 310.0f, 1.5f,
             Color(0.90f, 0.70f, 0.40f, opacity * 0.8f));
 
         for (const auto& item : { start, exit })
@@ -701,11 +1051,18 @@ void TitleScene::DrawMenu(float opacity)
             rect(item.X, item.Y, item.Width, item.Height,
                 Color(0.08f, 0.06f, 0.04f, alpha * 0.76f));
 
-            // “§–¾‚È“à‘¤‚ğ•Û‚Â‚½‚ßA˜g‚Í×‚¢‹éŒ`4–{‚Å•`‚­B
+            // é€æ˜ãªå†…å´ã‚’ä¿ã¤ãŸã‚ã€æ ã¯ç´°ã„çŸ©å½¢4æœ¬ã§æãã€‚
             rect(item.X, item.Y, item.Width, 2.0f, edge);
             rect(item.X, item.Y + item.Height - 2.0f, item.Width, 2.0f, edge);
             rect(item.X, item.Y, 2.0f, item.Height, edge);
             rect(item.X + item.Width - 2.0f, item.Y, 2.0f, item.Height, edge);
+
+            // å››éš…ã«çŸ­ã„äºŒé‡ç·šã‚’åŠ ãˆã€é¸æŠæ™‚ã¯è£…é£¾ã‚‚é‡‘è‰²ã«å…‰ã‚‰ã›ã‚‹ã€‚
+            for (const float x : {item.X + 5.0f, item.X + item.Width - 21.0f})
+            {
+                rect(x, item.Y + 5.0f, 16.0f, 1.3f, edge);
+                rect(x, item.Y + item.Height - 6.3f, 16.0f, 1.3f, edge);
+            }
         }
     }
 
@@ -713,14 +1070,16 @@ void TitleScene::DrawMenu(float opacity)
 
     FontRenderer::Begin();
 
+    const float logoIn = (std::min)(m_WorldTime / 0.75f, 1.0f);
+    const float logoY = 115.0f + 1.5f * std::sin(m_WorldTime * 0.8f);
     FontRenderer::DrawText(
-        TitleText, layout.Font(46.0f),
-        layout.Point(98.0f, 115.0f), layout.Point(630.0f, 74.0f),
-        Color(1.0f, 0.90f, 0.69f, opacity));
+        TitleText, layout.Font(28.0f),
+        layout.Point(98.0f, logoY), layout.Point(355.0f, 74.0f),
+        Color(1.0f, 0.93f, 0.76f, opacity * logoIn));
 
     FontRenderer::DrawText(
-        SubtitleText, layout.Font(21.0f),
-        layout.Point(100.0f, 208.0f), layout.Point(540.0f, 40.0f),
+        SubtitleText, layout.Font(18.0f),
+        layout.Point(100.0f, 208.0f), layout.Point(345.0f, 40.0f),
         Color(1.0f, 0.91f, 0.75f, opacity));
 
     const auto drawLabel = [&layout, opacity](
@@ -754,7 +1113,7 @@ void TitleScene::Draw(uint64_t delta)
 {
     (void)delta;
 
-    // [“x‚ğg‚í‚¸‚É—[‹ó‚ğ•`‚«A‚»‚Ìè‘O‚ÖTerrainE‘Eƒ‚ƒfƒ‹‚ğ•`‚­B
+    // æ·±åº¦ã‚’ä½¿ã‚ãšã«å¤•ç©ºã‚’æãã€ãã®æ‰‹å‰ã¸Terrainãƒ»è‰ãƒ»ãƒ¢ãƒ‡ãƒ«ã‚’æãã€‚
     if (m_SkyGradient)
     {
         SpriteRenderer::Begin();
@@ -768,24 +1127,70 @@ void TitleScene::Draw(uint64_t delta)
         SpriteRenderer::End();
     }
 
+    // å¤•ç©ºã¨3Dåœ°å½¢ã®é–“ã«ã€å±±ä¸¦ã¿ã¨åŸå½±ã‚’é‡ã­ã‚‹ã€‚
+    {
+        const float width = static_cast<float>(Window::GetWidth());
+        const float height = static_cast<float>(Window::GetHeight());
+
+        // 1280pxå¹…ã§ã®ã€Œ1è¡Œé€²ã‚“ã ã¨ãã®ç§»å‹•é‡ã€ã€‚å¥¥ã»ã©ã‚†ã£ãã‚Šæµã™ã€‚
+        constexpr std::array<float, 3> pixelsPerRow{ 1.3f, 3.5f, 7.0f };
+
+        const float scaleX = width / 1280.0f;
+        const float walkedRows = (std::max)(0.0f, m_LeadRow - FirstRow);
+
+        SpriteRenderer::Begin();
+
+        for (std::size_t i = 0; i < m_DistantSceneryLayers.size(); ++i)
+        {
+            if (!m_DistantSceneryLayers[i])
+            {
+                continue;
+            }
+
+            const float shiftX = walkedRows * pixelsPerRow[i] * scaleX;
+
+            // ã‚¹ã‚¯ãƒ­ãƒ¼ãƒ«ç”¨ã®ä½™ç™½ã‚’å·¦å³ã«ç¢ºä¿ã—ã€ç”»åƒç«¯ãŒç”»é¢ã«å‡ºã‚‹ã®ã‚’é˜²ãã€‚
+            const float maxShift = (FinalRow - FirstRow) * pixelsPerRow[i] * scaleX;
+            const float margin = maxShift + 16.0f * scaleX;
+
+            SpriteRenderer::Draw(
+                m_DistantSceneryLayers[i].Get(),
+                Vector2(-margin + shiftX, 0.0f),
+                Vector2(width + margin * 2.0f, height * 0.62f),
+                Color(1.0f, 1.0f, 1.0f, 1.0f));
+        }
+
+        SpriteRenderer::End();
+    }
+
     if (m_Camera)
     {
-        Renderer::SetCamera(
-            m_Camera->GetViewMatrix(),
-            m_Camera->GetProjectionMatrix());
+        // æŠ•å½±ã¯æ—¢å­˜CameraComponentã€ãƒ“ãƒ¥ãƒ¼ã¯ã‚¿ã‚¤ãƒˆãƒ«å°‚ç”¨ã®æ¨ªè¿½å¾“ã‚’ä½¿ã†ã€‚
+        Renderer::SetCamera(m_TitleView, m_Camera->GetProjectionMatrix());
 
-        Renderer::BeginShadowPass(Vector3(17.0f, 0.0f, 15.0f));
+        Renderer::BeginShadowPass(m_TitleShadowFocus);
         m_Objects.DrawShadow();
         Renderer::EndShadowPass();
 
         m_Objects.DrawWorld();
     }
 
+    // ãƒ«ãƒ¼ãƒ—ã®æš—è»¢ã¯Worldã®ä¸Šãƒ»UIã®ä¸‹ã€‚ãƒ¡ãƒ‹ãƒ¥ãƒ¼æ“ä½œã¯ç¶šã‘ã‚‰ã‚Œã‚‹ã€‚
+    if (m_WorldFade > 0.0f && m_SolidTexture)
+    {
+        SpriteRenderer::Begin();
+        SpriteRenderer::Draw(m_SolidTexture.Get(), Vector2(0.0f, 0.0f),
+            Vector2(static_cast<float>(Window::GetWidth()),
+                static_cast<float>(Window::GetHeight())),
+            Color(0.0f, 0.0f, 0.0f, m_WorldFade));
+        SpriteRenderer::End();
+    }
+
     const float progress = m_TransitionTime / FadeDuration;
     const float uiOpacity = 1.0f - (std::min)(progress / 0.65f, 1.0f);
     DrawMenu(uiOpacity);
 
-    // Sprite‚ÆFont‚ÌŒã‚É•`‚«A•¶š‚ğŠÜ‚Ş‰æ–Ê‘S‘Ì‚ğ•¢‚¤B
+    // Spriteã¨Fontã®å¾Œã«æãã€æ–‡å­—ã‚’å«ã‚€ç”»é¢å…¨ä½“ã‚’è¦†ã†ã€‚
     if (m_State != TitleSceneState::Idle && m_SolidTexture)
     {
         const float fadeAlpha = progress * progress * (3.0f - 2.0f * progress);
