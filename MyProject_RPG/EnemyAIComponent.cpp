@@ -680,125 +680,52 @@ bool EnemyAIComponent::BeginMove(
 	return true;
 }
 
-void EnemyAIComponent::UpdateMovement(
-	uint64_t delta)
+void EnemyAIComponent::UpdateMovement(uint64_t delta)
 {
-	GameObject* owner =
-		GetOwner();
-
-	if (!owner)
-	{
-		m_ActionState =
-			EnemyActionState::Finished;
-
-		return;
-	}
-
+	auto* owner = GetOwner();
 	auto* gridPosition =
-		owner->GetComponent<
-		GridPositionComponent>();
-
+		owner ? owner->GetComponent<GridPositionComponent>() : nullptr;
 	auto* transform =
-		owner->GetComponent<
-		TransformComponent>();
+		owner ? owner->GetComponent<TransformComponent>() : nullptr;
+	auto* gridMap = gridPosition ? gridPosition->GetGridMap() : nullptr;
 
-	if (!gridPosition ||
-		!transform)
+	if (!gridMap || !transform)
 	{
-		m_ActionState =
-			EnemyActionState::Finished;
-
-		return;
-	}
-
-	GridMap* gridMap =
-		gridPosition->GetGridMap();
-
-	if (!gridMap)
-	{
-		m_ActionState =
-			EnemyActionState::Finished;
-
-		return;
-	}
-
-	//=================================================
-	// 移動先World座標
-	//=================================================
-
-	const Vector3 targetPosition =
-		gridMap->GridToWorld(
-			m_NextGridPosition);
-
-	Vector3 currentPosition =
-		transform->GetPosition();
-
-	Vector3 direction =
-		targetPosition -
-		currentPosition;
-
-	const float distance =
-		direction.Length();
-
-	constexpr float ARRIVE_EPSILON =
-		0.01f;
-
-	//=================================================
-	// 到着
-	//=================================================
-
-	if (distance <=
-		ARRIVE_EPSILON)
-	{
-		transform->SetPosition(
-			targetPosition);
-
-		// 論理Grid位置を更新。
-		if (!gridPosition->
-			SetGridPosition(
-				m_NextGridPosition))
-		{
-			m_ActionState =
-				EnemyActionState::Finished;
-
-			return;
-		}
-
-		--m_RemainingMovePoints;
-
-		// 次の行動を判断。
-		ContinueAction();
-
-		return;
-	}
-
-	//=================================================
-	// Transform補間
-	//=================================================
-
-	direction.Normalize();
-
-	// deltaがミリ秒の場合。
-	const float deltaSeconds =
-		static_cast<float>(delta) / 1000.0f;
-
-	const float moveDistance =
-		m_MoveSpeed *
-		deltaSeconds;
-
-	if (moveDistance >=
-		distance)
-	{
-		transform->SetPosition(
-			targetPosition);
-	}
-	else
-	{
-		// 他のEntityが進入先を塞いだ場合は、確定済みマスへ戻す。
-		transform->SetPosition(gridMap->GridToWorld(gridPosition->GetGridPosition()));
 		FinishTurn();
 		return;
 	}
+
+	const Vector3 currentPosition = transform->GetPosition();
+	const Vector3 targetPosition = gridMap->GridToWorld(m_NextGridPosition);
+	const Vector3 offset = targetPosition - currentPosition;
+	const float distance = offset.Length();
+
+	// FpsControlが渡すdeltaはマイクロ秒。速度はワールド単位/秒。
+	const float deltaSeconds = static_cast<float>(delta) / 1'000'000.0f;
+	const float moveDistance = m_MoveSpeed * deltaSeconds;
+	constexpr float arriveEpsilon = 0.01f;
+
+	if (distance > arriveEpsilon && moveDistance < distance)
+	{
+		// このフレームで届かない場合は、途中まで進めて次の更新を待つ。
+		transform->SetPosition(
+			currentPosition + offset * (moveDistance / distance));
+		return;
+	}
+
+	// 到着したフレームで占有マスを更新する。
+	if (!gridPosition->SetGridPosition(m_NextGridPosition))
+	{
+		// 到着前にマスが塞がれた場合は、最後に確定したマスへ戻す。
+		transform->SetPosition(
+			gridMap->GridToWorld(gridPosition->GetGridPosition()));
+		FinishTurn();
+		return;
+	}
+
+	transform->SetPosition(targetPosition);
+	--m_RemainingMovePoints;
+	ContinueAction();
 }
 
 //=====================================================

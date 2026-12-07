@@ -199,7 +199,7 @@ private:
 	 * @brief 1•b‚ ‚½‚è‚ÌWorldˆÚ“®‘¬“x
 	 */
 	float m_MoveSpeed =
-		0.01f;
+		10.0f;
 
 	EnemyAIParameter m_Parameter{};
 	EnemyAIState m_Behavior = EnemyAIState::Idle;
