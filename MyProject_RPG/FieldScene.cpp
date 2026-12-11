@@ -51,6 +51,7 @@
 #include "InputManager.h"
 #include "SoundManager.h"
 #include "QuestManager.h"
+#include "SaveManager.h"
 #include "SceneManager.h"
 #include "ResourceManager.h"
 #include "GridRenderer.h"
@@ -140,6 +141,7 @@ default;
 
 void FieldScene::Initialize()
 {
+    m_CreditedEnemyIDs.clear();
 	if (!m_GridMap.Initialize(
 		20,
 		20,
@@ -627,6 +629,13 @@ void FieldScene::Initialize()
 
 	m_TurnManager.Initialize();
 	m_gameObjectManager.Initialize();
+    for (auto* player : m_gameObjectManager.FindByTag(Tag::Player))
+    {
+        const auto* status = player->GetComponent<CharacterStatusComponent>();
+        auto* animation = player->GetComponent<CharacterAnimationComponent>();
+        if (status && status->IsDead() && animation)
+            animation->ChangeState(CharacterAnimationState::Dead);
+    }
 
 }
 
@@ -985,9 +994,77 @@ void FieldScene::Update(
 	// 帰還判定
 	//=====================================
 
+	for (auto* enemy : m_gameObjectManager.FindByTag(Tag::Enemy))
+	{
+		if (!enemy || enemy->IsDestroy())
+		{
+			continue;
+		}
+
+		const auto* status = enemy->GetComponent<CharacterStatusComponent>();
+		if (!status || !status->IsDead())
+		{
+			continue;
+		}
+
+		// Count the kill before the player can leave, even during the death clip.
+		if (m_CreditedEnemyIDs.insert(enemy->GetName()).second)
+			QUEST_MANAGER.NotifyEnemyKilled("Enemy");
+
+		if (m_EnemyTurnSequenceActive)
+			continue;
+
+		auto* animation = enemy->GetComponent<CharacterAnimationComponent>();
+		if (animation)
+		{
+			// 死亡状態を確定し、再生が終わるまでモデルを残す。
+			animation->ChangeState(CharacterAnimationState::Dead);
+			if (!animation->IsDeathAnimationFinished())
+			{
+				continue;
+			}
+		}
+
+		enemy->Destroy();
+	}
+
 	std::vector<GameObject*> players =
 		m_gameObjectManager.FindByTag(
 			Tag::Player);
+
+    const auto returnToTown = [&players]()
+    {
+        // Capture logical resources before SceneManager destroys this field.
+        for (auto* member : players)
+        {
+            if (!member || member->IsDestroy())
+                continue;
+
+            const auto* status = member->GetComponent<CharacterStatusComponent>();
+            if (status)
+            {
+                SAVE_MANAGER.Data().Players[member->GetName()] = {
+                    status->GetHP(), status->GetMaxHP(), status->GetMP(),
+                    status->GetMaxMP(), status->GetMaxAP(), status->GetAttackPower()
+                };
+            }
+        }
+        SAVE_MANAGER.Save();
+        SceneManager::SetCurrentScene("TownScene");
+    };
+
+    // If the whole party is down, retreat so the player can rest at the inn.
+    bool anyAlive = false;
+    for (auto* member : players)
+    {
+        const auto* status = member ? member->GetComponent<CharacterStatusComponent>() : nullptr;
+        anyAlive |= status && !status->IsDead() && !member->IsDestroy();
+    }
+    if (!players.empty() && !anyAlive && !m_EnemyTurnSequenceActive)
+    {
+        returnToTown();
+        return;
+    }
 
 	GameObject* exitObject =
 		m_gameObjectManager.FindByName(
@@ -1034,9 +1111,7 @@ void FieldScene::Update(
 							PlayOneShot(
 								1.0f);
 					}
-					SceneManager::SetCurrentScene(
-						fieldExit->
-						GetTargetScene());
+                    returnToTown();
 					return;
 				}
 			}
@@ -1047,37 +1122,7 @@ void FieldScene::Update(
 	// Enemy死亡処理
 	//=====================================
 	// 敵ターン順の配列が生ポインタを持つ間は、敵の削除予約を待つ。
-	if (!m_EnemyTurnSequenceActive)
-	{
-		for (auto* enemy : m_gameObjectManager.FindByTag(Tag::Enemy))
-		{
-			if (!enemy || enemy->IsDestroy())
-			{
-				continue;
-			}
 
-			const auto* status = enemy->GetComponent<CharacterStatusComponent>();
-			if (!status || !status->IsDead())
-			{
-				continue;
-			}
-
-			auto* animation = enemy->GetComponent<CharacterAnimationComponent>();
-			if (animation)
-			{
-				// 死亡状態を確定し、再生が終わるまでモデルを残す。
-				animation->ChangeState(CharacterAnimationState::Dead);
-				if (!animation->IsDeathAnimationFinished())
-				{
-					continue;
-				}
-			}
-
-			// 削除予約と同じ箇所で、1体につき一度だけ討伐通知する。
-			QUEST_MANAGER.NotifyEnemyKilled();
-			enemy->Destroy();
-		}
-	}
 }
 
 void FieldScene::Draw(uint64_t delta)
@@ -1389,6 +1434,20 @@ void FieldScene::Draw(uint64_t delta)
 
 	FontRenderer::Begin();
 	m_gameObjectManager.DrawFont();
+    float questY = 32.0f;
+    for (const auto& quest : QUEST_MANAGER.GetQuests())
+    {
+        if (!quest.IsActive() && !quest.IsReadyToReport())
+            continue;
+        const auto& name = quest.GetName();
+        const std::wstring label = std::wstring(name.begin(), name.end()) +
+            L"  " + std::to_wstring(quest.GetCurrentCount()) + L"/" +
+            std::to_wstring(quest.GetRequiredCount()) +
+            (quest.IsReadyToReport() ? L"  - Report at the guild" : L"");
+        FontRenderer::DrawText(label, 20.0f, Vector2(24.0f, questY),
+            Vector2(560.0f, 30.0f), Color(1.0f, 0.92f, 0.75f, 1.0f));
+        questY += 30.0f;
+    }
 	FontRenderer::End();
 
 	// デバッグUIの描画
@@ -2183,6 +2242,20 @@ GameObject* FieldScene::CreatePlayer(
 		player->AddComponent<
 			ClericClassComponent>();
 	}
+
+    // Map IDs survive scene recreation; a fresh game has no saved override.
+    const auto& savedPlayers = SAVE_MANAGER.Data().Players;
+    const auto saved = savedPlayers.find(data.ID);
+    if (auto* playerStatus = player->GetComponent<CharacterStatusComponent>();
+        playerStatus && saved != savedPlayers.end())
+    {
+        const auto& entry = saved->second;
+        playerStatus->SetMaxHP(entry.MaxHP);
+        playerStatus->SetMaxMP(entry.MaxMP);
+        playerStatus->SetMaxAP(entry.MaxAP);
+        playerStatus->SetAttackPower(entry.Attack);
+        playerStatus->RestoreResources(entry.HP, entry.MP);
+    }
 
 	return player;
 }

@@ -130,6 +130,8 @@ private:
     float m_LogoBobPhaseStep = 0.32f;
 
     GameObject* m_StartButton = nullptr;
+    GameObject* m_ContinueButton = nullptr;
+    bool m_LoadFailed = false;
     GameObject* m_ExitButton = nullptr;
     GameObject* m_HoveredButton = nullptr;
 

@@ -658,8 +658,23 @@ void GuildQuestUI::RefreshReception()
 	// Active / ReadyToReport‚Ì‚Ý•\Ž¦
 	//=================================================
 
-	for (const Quest& questRef :
-		quests)
+    // Reportable and active requests stay above the completed history.
+    std::vector<const Quest*> displayOrder;
+    for (const auto state : {QuestState::ReadyToReport, QuestState::Active})
+    {
+        for (const auto& quest : quests)
+        {
+            if (quest.GetState() == state)
+                displayOrder.push_back(&quest);
+        }
+    }
+    for (auto it = quests.rbegin(); it != quests.rend(); ++it)
+    {
+        if (it->IsCompleted())
+            displayOrder.push_back(&*it);
+    }
+
+	for (const Quest* displayedQuest : displayOrder)
 	{
 		if (displayIndex >=
 			MaxQuestCount)
@@ -667,13 +682,13 @@ void GuildQuestUI::RefreshReception()
 			break;
 		}
 
-		const QuestState state =
-			questRef.GetState();
+		const Quest& questRef = *displayedQuest;
+		const QuestState state = questRef.GetState();
 
 		if (state !=
 			QuestState::Active &&
 			state !=
-			QuestState::ReadyToReport)
+			QuestState::ReadyToReport && state != QuestState::Completed)
 		{
 			continue;
 		}
@@ -726,6 +741,10 @@ void GuildQuestUI::RefreshReception()
 			listText +=
 				L"[Ready To Report]";
 		}
+        else if (state == QuestState::Completed)
+        {
+            listText += L"[Completed]";
+        }
 		else
 		{
 			listText +=
@@ -962,7 +981,7 @@ void GuildQuestUI::UpdateDetailText()
 	else
 	{
 		stateText =
-			L"State : Active";
+			m_SelectedQuest->IsCompleted() ? L"State : Completed" : L"State : Active";
 	}
 
 	ConfigureText(
@@ -1089,7 +1108,8 @@ void GuildQuestUI::ShowQuestDetail()
 		L" / " +
 		std::to_wstring(
 			m_SelectedQuest->
-			GetRequiredCount());
+			GetRequiredCount()) +
+        L"   Reward: " + std::to_wstring(m_SelectedQuest->GetRewardGold()) + L"G";
 
 	ConfigureText(
 		m_DetailProgress,

@@ -1,6 +1,7 @@
 #pragma once
 
 #include <string>
+#include "SaveManager.h"
 
 /**
  * @brief Quest Type
@@ -97,7 +98,17 @@ public:
 		return m_RequiredCount;
 	}
 
+	// Generated instances keep their identity and rewards across saves.
+	QuestSaveData CreateSaveData() const;
+	void ApplySaveData(const QuestSaveData& data);
+	const std::string& GetTargetID() const { return m_TargetID; }
+	int GetRewardGold() const { return m_RewardGold; }
+
 private:
+	std::string m_ID;
+	std::string m_TemplateID;
+	std::string m_TargetID;
+	int m_RewardGold = 0;
 
 	std::string m_Name;
 

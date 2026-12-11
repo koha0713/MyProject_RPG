@@ -52,6 +52,13 @@ public:
 	// HP
 	//=================================================
 
+    // Saved HP/MP have already been validated by SaveManager.
+    void RestoreResources(int hp, int mp)
+    {
+        m_HP = hp;
+        m_MP = mp;
+    }
+
 	void SetMaxHP(
 		int hp);
 

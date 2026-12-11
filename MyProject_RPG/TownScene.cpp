@@ -4,6 +4,9 @@
 #include "GuildQuestUI.h"
 
 #include "QuestManager.h"
+#include "SaveManager.h"
+#include "InputManager.h"
+#include <limits>
 #include "SceneManager.h"
 
 #include "SpriteRenderer.h"
@@ -140,6 +143,17 @@ void TownScene::Finalize()
 void TownScene::Update(
 	uint64_t delta)
 {
+    // From the town overview, Esc saves and returns to the title.
+    if (m_CurrentState == TownSceneState::Overview &&
+        INPUT_MANAGER.IsKeyPressed(KeyCode::Escape))
+    {
+        if (SAVE_MANAGER.Save())
+        {
+            SceneManager::SetCurrentScene("TitleScene");
+            return;
+        }
+    }
+
 	m_GameObjectManager.Update(
 		delta);
 
@@ -258,6 +272,17 @@ void TownScene::Draw(
 	FontRenderer::Begin();
 
 	m_GameObjectManager.DrawFont();
+    const auto status = L"Gold: " + std::to_wstring(SAVE_MANAGER.Data().Gold) +
+        L"  Rank: " + std::to_wstring(QUEST_MANAGER.GetRank());
+    FontRenderer::DrawText(status, 22.0f, Vector2(24.0f, 18.0f),
+        Vector2(420.0f, 34.0f), Color(1.0f, 0.90f, 0.68f, 1.0f));
+    if (SAVE_MANAGER.SaveFailed() || m_CurrentState == TownSceneState::Overview)
+    {
+        FontRenderer::DrawText(
+            SAVE_MANAGER.SaveFailed() ? L"Save failed. Esc to retry from town." : L"Esc: Save and return to title",
+            18.0f, Vector2(24.0f, 54.0f), Vector2(500.0f, 34.0f),
+            Color(1.0f, 0.90f, 0.68f, 1.0f));
+    }
 
 	FontRenderer::End();
 
@@ -391,6 +416,9 @@ void TownScene::ChangeState(
 			nullptr;
 	}
 
+    if (state == TownSceneState::QuestBoard)
+        QUEST_MANAGER.EnsureOffers();
+
 	m_IsQuestAcceptPending =
 		false;
 
@@ -437,6 +465,13 @@ void TownScene::UpdateTownOverview()
 
 	if (m_UI->IsInnClicked())
 	{
+        // Rest is explicit through the inn; entering town retains battle resources.
+        for (auto& [id, player] : SAVE_MANAGER.Data().Players)
+        {
+            player.HP = player.MaxHP;
+            player.MP = player.MaxMP;
+        }
+        SAVE_MANAGER.Save();
 		ChangeState(
 			TownSceneState::Inn);
 
@@ -757,7 +792,9 @@ void TownScene::AcceptSelectedQuest()
 		return;
 	}
 
-	m_SelectedQuest->Accept();
+	if (!QUEST_MANAGER.AcceptQuest(*m_SelectedQuest))
+		return;
+    SAVE_MANAGER.Save();
 
 	OutputDebugStringA(
 		"[Guild] Quest Accepted: ");
@@ -795,13 +832,20 @@ bool TownScene::ReportSelectedQuest()
 	// Report
 	//=================================================
 
-	if (!m_SelectedQuest->Report())
+	int reward = 0;
+	if (!QUEST_MANAGER.ReportQuest(*m_SelectedQuest, reward))
 	{
 		return false;
 	}
 
 	OutputDebugStringA(
 		"[Guild] Quest Reported: ");
+
+    // Gold belongs to the game session, not the quest board.
+    auto& gold = SAVE_MANAGER.Data().Gold;
+    const int maxGold = (std::numeric_limits<int>::max)();
+    gold += reward > maxGold - gold ? maxGold - gold : reward;
+    SAVE_MANAGER.Save();
 
 	OutputDebugStringA(
 		m_SelectedQuest->

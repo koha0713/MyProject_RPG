@@ -54,8 +54,7 @@ void Quest::AddProgress(
 		return;
 	}
 
-	m_CurrentCount +=
-		amount;
+	m_CurrentCount += std::min(amount, m_RequiredCount - m_CurrentCount);
 
 	if (m_CurrentCount >=
 		m_RequiredCount)
@@ -82,4 +81,21 @@ bool Quest::Report()
 		QuestState::Completed;
 
 	return true;
+}
+
+QuestSaveData Quest::CreateSaveData() const
+{
+    return {m_ID, m_TemplateID, m_Name, m_TargetID,
+        static_cast<int>(m_State), m_CurrentCount, m_RequiredCount, m_RewardGold};
+}
+
+void Quest::ApplySaveData(const QuestSaveData& data)
+{
+    Setup(data.Name, QuestType::KillEnemy, data.Required);
+    m_ID = data.ID;
+    m_TemplateID = data.TemplateID;
+    m_TargetID = data.TargetID;
+    m_State = static_cast<QuestState>(data.State);
+    m_CurrentCount = data.Current;
+    m_RewardGold = data.RewardGold;
 }

@@ -206,6 +206,8 @@
     <ClInclude Include="PrimitiveRenderer.h" />
     <ClInclude Include="Quest.h" />
     <ClInclude Include="QuestManager.h" />
+    <ClInclude Include="SaveManager.h" />
+    <ClInclude Include="ProgressText.h" />
     <ClInclude Include="RadialMenuUI.h" />
     <ClInclude Include="RangerClassComponent.h" />
     <ClInclude Include="Renderer.h" />
@@ -299,6 +301,7 @@
     <ClCompile Include="PrimitiveRenderer.cpp" />
     <ClCompile Include="Quest.cpp" />
     <ClCompile Include="QuestManager.cpp" />
+    <ClCompile Include="SaveManager.cpp" />
     <ClCompile Include="RadialMenuUI.cpp" />
     <ClCompile Include="Renderer.cpp" />
     <ClCompile Include="ResourceManager.cpp" />
@@ -487,4 +490,12 @@
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Label="ExtensionTargets">
   </ImportGroup>
+  <ItemGroup>
+    <None Include="Assets\Data\Quest\DefeatQuest.txt" />
+  </ItemGroup>
+  <Target Name="CopyQuestTemplates" AfterTargets="Build">
+    <Copy SourceFiles="$(ProjectDir)Assets\Data\Quest\DefeatQuest.txt"
+          DestinationFolder="$(OutDir)Assets\Data\Quest" SkipUnchangedFiles="true"
+          Condition="'$(OutDir)' != '$(ProjectDir)'" />
+  </Target>
 </Project>

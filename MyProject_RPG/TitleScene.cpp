@@ -1,4 +1,6 @@
-#include "TitleScene.h"
+﻿#include "TitleScene.h"
+#include "SaveManager.h"
+#include "QuestManager.h"
 
 #include <algorithm>
 #include <array>
@@ -177,6 +179,9 @@ void TitleScene::Initialize()
     CreateWorld();
     CreateTitleLogo();
     m_StartButton = CreateButton("TitleStart");
+    m_ContinueButton = CreateButton("TitleContinue");
+    GetButton(m_ContinueButton)->SetEnabled(SAVE_MANAGER.HasSaveData());
+    m_LoadFailed = false;
     m_ExitButton = CreateButton("TitleExit");
     LayoutButtons();
     CreateAudio();
@@ -218,6 +223,7 @@ void TitleScene::Finalize()
     m_Enemy = nullptr;
     m_Tree = nullptr;
     m_StartButton = nullptr;
+    m_ContinueButton = nullptr;
     m_ExitButton = nullptr;
     m_HoveredButton = nullptr;
     m_Bgm = nullptr;
@@ -725,7 +731,8 @@ void TitleScene::LayoutButtons()
         };
 
     place(m_StartButton, 330.0f);
-    place(m_ExitButton, 410.0f);
+    place(m_ContinueButton, 410.0f);
+    place(m_ExitButton, 490.0f);
 }
 
 bool TitleScene::CreateUITextures()
@@ -915,6 +922,7 @@ void TitleScene::BeginTransition(TitleSceneState state)
     m_HoveredButton = nullptr;
 
     GetButton(m_StartButton)->SetEnabled(false);
+    GetButton(m_ContinueButton)->SetEnabled(false);
     GetButton(m_ExitButton)->SetEnabled(false);
 
     if (m_MenuSound)
@@ -960,7 +968,19 @@ void TitleScene::Update(uint64_t delta)
 
     if (GetButton(m_StartButton)->IsClicked())
     {
+        SAVE_MANAGER.NewGame();
+        QUEST_MANAGER.Initialize();
+        QUEST_MANAGER.EnsureOffers();
         BeginTransition(TitleSceneState::Starting);
+        return;
+    }
+
+    if (GetButton(m_ContinueButton)->IsClicked())
+    {
+        // Keep the title interactive when the on-disk save is invalid.
+        m_LoadFailed = !SAVE_MANAGER.Load();
+        if (!m_LoadFailed)
+            BeginTransition(TitleSceneState::Starting);
         return;
     }
 
@@ -974,6 +994,10 @@ void TitleScene::Update(uint64_t delta)
     if (GetButton(m_StartButton)->IsHovered())
     {
         hovered = m_StartButton;
+    }
+    else if (GetButton(m_ContinueButton)->IsHovered())
+    {
+        hovered = m_ContinueButton;
     }
     else if (GetButton(m_ExitButton)->IsHovered())
     {
@@ -1096,6 +1120,7 @@ void TitleScene::DrawMenu(float opacity)
         float Height;
         float Scale;
         bool Highlighted;
+        bool Enabled;
     };
 
     const auto visual = [](UIButtonComponent* button, float y) -> ButtonVisual
@@ -1112,12 +1137,13 @@ void TitleScene::DrawMenu(float opacity)
                 width,
                 height,
                 scale,
-                highlighted
+                highlighted, button->IsEnabled()
             };
         };
 
     const auto start = visual(GetButton(m_StartButton), 330.0f);
-    const auto exit = visual(GetButton(m_ExitButton), 410.0f);
+    const auto resume = visual(GetButton(m_ContinueButton), 410.0f);
+    const auto exit = visual(GetButton(m_ExitButton), 490.0f);
 
     SpriteRenderer::Begin();
 
@@ -1144,9 +1170,9 @@ void TitleScene::DrawMenu(float opacity)
         rect(100.0f, 190.0f, 310.0f, 1.5f,
             Color(0.90f, 0.70f, 0.40f, opacity * 0.8f));
 
-        for (const auto& item : { start, exit })
+        for (const auto& item : { start, resume, exit })
         {
-            const float alpha = opacity * (item.Highlighted ? 1.0f : 0.84f);
+            const float alpha = opacity * (item.Enabled ? (item.Highlighted ? 1.0f : 0.84f) : 0.42f);
             const Color edge = item.Highlighted
                 ? Color(1.0f, 0.82f, 0.46f, alpha)
                 : Color(0.71f, 0.54f, 0.31f, alpha);
@@ -1197,7 +1223,7 @@ void TitleScene::DrawMenu(float opacity)
     const auto drawLabel = [&layout, opacity](
         const ButtonVisual& item, const wchar_t* text)
         {
-            const float textAlpha = opacity * (item.Highlighted ? 1.0f : 0.84f);
+            const float textAlpha = opacity * (item.Enabled ? (item.Highlighted ? 1.0f : 0.84f) : 0.42f);
 
             FontRenderer::DrawText(
                 text, layout.Font(30.0f * item.Scale),
@@ -1216,7 +1242,14 @@ void TitleScene::DrawMenu(float opacity)
         };
 
     drawLabel(start, L"START");
+    drawLabel(resume, L"CONTINUE");
     drawLabel(exit, L"EXIT");
+    if (m_LoadFailed)
+    {
+        FontRenderer::DrawText(L"Could not load save data.", layout.Font(18.0f),
+            layout.Point(110.0f, 565.0f), layout.Point(380.0f, 30.0f),
+            Color(1.0f, 0.68f, 0.55f, opacity));
+    }
 
     FontRenderer::End();
 }

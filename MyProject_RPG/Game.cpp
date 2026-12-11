@@ -121,33 +121,6 @@ bool Game::Initialize()
 	
 	// Quest
 	QUEST_MANAGER.Initialize();
-	{
-		// ベータ版用初期化処理 後で消す！
-		Quest questA;
-
-		questA.Setup(
-			"Enemy Hunt",
-			QuestType::KillEnemy,
-			1);
-
-		//questA.Accept();
-
-		QUEST_MANAGER.AddQuest(
-			questA);
-
-
-		Quest questB;
-
-		questB.Setup(
-			"Enemy Hunt II",
-			QuestType::KillEnemy,
-			3);
-
-		//questB.Accept();
-
-		QUEST_MANAGER.AddQuest(
-			questB);
-	}
 
 	// Scene
 	SceneManager::Initialize();

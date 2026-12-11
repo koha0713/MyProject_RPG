@@ -5,6 +5,7 @@
 #include <cstdint>
 #include <array>
 #include <vector>
+#include <unordered_set>
 
 #include "IScene.h"
 #include "SceneClassFactory.h"
@@ -253,6 +254,7 @@ private:
 
 	GameObjectManager
 		m_gameObjectManager;
+    std::unordered_set<std::string> m_CreditedEnemyIDs;
 
 	TurnManager
 		m_TurnManager;

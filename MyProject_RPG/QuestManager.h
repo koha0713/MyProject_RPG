@@ -1,4 +1,4 @@
-#pragma once
+ï»¿#pragma once
 
 #include <vector>
 
@@ -6,11 +6,11 @@
 #include "NonCopyable.h"
 
 /**
- * @brief •¡”Quest‚ğŠÇ—‚·‚éManager
+ * @brief è¤‡æ•°Questã‚’ç®¡ç†ã™ã‚‹Manager
  *
  * @details
- * Scene‚ğŒ×‚¢‚Å•Û‚·‚éƒQ[ƒ€isƒf[ƒ^‚È‚Ì‚ÅA
- * Singleton‚Æ‚µ‚ÄGame‘S‘Ì‚©‚çQÆ‚·‚éB
+ * Sceneã‚’è·¨ã„ã§ä¿æŒã™ã‚‹ã‚²ãƒ¼ãƒ é€²è¡Œãƒ‡ãƒ¼ã‚¿ãªã®ã§ã€
+ * Singletonã¨ã—ã¦Gameå…¨ä½“ã‹ã‚‰å‚ç…§ã™ã‚‹ã€‚
  */
 class QuestManager :
 	private NonCopyable
@@ -24,7 +24,7 @@ public:
 	}
 
 	//====================
-	// ƒ‰ƒCƒtƒTƒCƒNƒ‹
+	// ãƒ©ã‚¤ãƒ•ã‚µã‚¤ã‚¯ãƒ«
 	//====================
 	QuestManager() = default;
 	~QuestManager() = default;
@@ -40,13 +40,13 @@ public:
 	}
 
 	//====================
-	// ƒNƒGƒXƒgŠÇ—
+	// ã‚¯ã‚¨ã‚¹ãƒˆç®¡ç†
 	//====================
 
 	/**
-	 * @brief ƒNƒGƒXƒg‚ğ’Ç‰Á
-	 * @param quest ’Ç‰Á‚·‚éƒNƒGƒXƒgî•ñ
-	 * @return ’Ç‰Á‚³‚ê‚½ƒNƒGƒXƒg‚ÌQÆ
+	 * @brief ã‚¯ã‚¨ã‚¹ãƒˆã‚’è¿½åŠ 
+	 * @param quest è¿½åŠ ã™ã‚‹ã‚¯ã‚¨ã‚¹ãƒˆæƒ…å ±
+	 * @return è¿½åŠ ã•ã‚ŒãŸã‚¯ã‚¨ã‚¹ãƒˆã®å‚ç…§
 	 */
 	Quest& AddQuest(
 		const Quest& quest)
@@ -58,33 +58,41 @@ public:
 	}
 	
 	/**
-	 * @brief “G‚ğ“|‚µ‚½‚±‚Æ‚ğ’Ê’m
+	 * @brief æ•µã‚’å€’ã—ãŸã“ã¨ã‚’é€šçŸ¥
 	 * @details
-	 *	Scene‘¤‚È‚Ç‚©‚ç“G‚ğ“|‚µ‚½ƒ^ƒCƒ~ƒ“ƒO‚ÅŒÄ‚Ño‚·
-	 *	ó’’†‚ÌQuest‚Å‘ÎÛ‚Ì‚à‚Ì‚ª‚ ‚ê‚Îis“x‚ğ‰ÁZ
+	 *	Sceneå´ãªã©ã‹ã‚‰æ•µã‚’å€’ã—ãŸã‚¿ã‚¤ãƒŸãƒ³ã‚°ã§å‘¼ã³å‡ºã™
+	 *	å—æ³¨ä¸­ã®Questã§å¯¾è±¡ã®ã‚‚ã®ãŒã‚ã‚Œã°é€²è¡Œåº¦ã‚’åŠ ç®—
 	 */
-	void NotifyEnemyKilled();
+	void NotifyEnemyKilled(const std::string& targetID);
+
+    // Replenish the board when opened, before the UI obtains quest pointers.
+    void EnsureOffers(int level = 1);
+    int GetRank() const;
+    bool AcceptQuest(Quest& quest);
+    bool ReportQuest(Quest& quest, int& rewardGold);
+    std::vector<QuestSaveData> CreateSaveData() const;
+    void ApplySaveData(const std::vector<QuestSaveData>& saved);
 
 	//====================
-	// ƒNƒGƒXƒgæ“¾
+	// ã‚¯ã‚¨ã‚¹ãƒˆå–å¾—
 	//====================
 	/**
-	 * @brief Œ»İ•ñ‰Â”\‚ÈQuest‚ğæ“¾‚·‚é
-	 * @return •ñ‰Â”\Questˆê——
+	 * @brief ç¾åœ¨å ±å‘Šå¯èƒ½ãªQuestã‚’å–å¾—ã™ã‚‹
+	 * @return å ±å‘Šå¯èƒ½Questä¸€è¦§
 	 */
 	std::vector<Quest*>
 		GetReportableQuests();
 
 	/**
-	 * @brief Œ»İó’‰Â”\‚ÈQuest‚ğæ“¾‚·‚é
-	 * @return ó’‰Â”\Questˆê——
+	 * @brief ç¾åœ¨å—æ³¨å¯èƒ½ãªQuestã‚’å–å¾—ã™ã‚‹
+	 * @return å—æ³¨å¯èƒ½Questä¸€è¦§
 	 */
 	std::vector<Quest*>
 		GetAcceptableQuests();
 
 	/**
-	 * @brief ‘SQuest‚ğæ“¾‚·‚é
-	 * @return ‘SQuestˆê——
+	 * @brief å…¨Questã‚’å–å¾—ã™ã‚‹
+	 * @return å…¨Questä¸€è¦§
 	 */
 	const std::vector<Quest>&
 		GetQuests() const
@@ -94,14 +102,14 @@ public:
 
 private:
 	//====================
-	// ƒƒ“ƒo•Ï”
+	// ãƒ¡ãƒ³ãƒå¤‰æ•°
 	//====================
 	std::vector<Quest>
 		m_Quests;
 };
 
 /**
- * @brief QuestManagerŠÈˆÕƒAƒNƒZƒX
+ * @brief QuestManagerç°¡æ˜“ã‚¢ã‚¯ã‚»ã‚¹
  */
 #define QUEST_MANAGER \
 	QuestManager::GetInstance()
