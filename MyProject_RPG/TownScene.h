@@ -1,4 +1,4 @@
-#pragma once
+ï»¿#pragma once
 
 /**
  * @file TownScene.h
@@ -13,6 +13,7 @@
 #include "GameObjectManager.h"
 #include "TownSceneState.h"
 
+struct GameSaveData;
 class Quest;
 class TownSceneUI;
 class GuildQuestUI;
@@ -21,9 +22,9 @@ class GuildQuestUI;
  * @brief Town Scene
  *
  * @details
- * Scene‘JˆÚE{İ‘JˆÚEQuest‚ÌGameplayˆ—‚ğ’S“–‚·‚éB
+ * Sceneé·ç§»ãƒ»æ–½è¨­é·ç§»ãƒ»Questã®Gameplayå‡¦ç†ã‚’æ‹…å½“ã™ã‚‹ã€‚
  *
- * Œ©‚½–Ú‚Ì\’z‚ÍTownSceneUI / GuildQuestUI‚ÖˆÏ÷‚·‚éB
+ * è¦‹ãŸç›®ã®æ§‹ç¯‰ã¯TownSceneUI / GuildQuestUIã¸å§”è­²ã™ã‚‹ã€‚
  */
 class TownScene :
 	public IScene
@@ -64,6 +65,9 @@ private:
 	void UpdateTownTransition(float seconds);
 	void ReturnToOverview();
 	void DrawTownShortcuts();
+	void DrawFacilityContent(bool textPass);
+	int GetFacilityAction() const;
+	bool CommitFacilityChange(GameSaveData previous, const wchar_t* message);
 
 	void UpdateGuildInterior();
 
@@ -108,17 +112,17 @@ private:
 		TownSceneState::Overview;
 
 	/**
-	 * @brief Œ»İ‘I‘ğ‚µ‚Ä‚¢‚éQuest
+	 * @brief ç¾åœ¨é¸æŠã—ã¦ã„ã‚‹Quest
 	 *
-	 * QuestManagerŠ—L‚È‚Ì‚Å”ñŠ—LB
+	 * QuestManageræ‰€æœ‰ãªã®ã§éæ‰€æœ‰ã€‚
 	 */
 	Quest*
 		m_SelectedQuest =
 		nullptr;
 
 	/**
-	 * @brief Stamp‰‰o’†‚É
-	 *        Accept‚ğ‘½dÀs‚µ‚È‚¢‚½‚ß‚ÌFlag
+	 * @brief Stampæ¼”å‡ºä¸­ã«
+	 *        Acceptã‚’å¤šé‡å®Ÿè¡Œã—ãªã„ãŸã‚ã®Flag
 	 */
 	bool
 		m_IsQuestAcceptPending =
@@ -126,3 +130,4 @@ private:
 };
 
 REGISTER_CLASS(TownScene)
+

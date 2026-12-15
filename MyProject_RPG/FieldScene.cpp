@@ -53,6 +53,7 @@
 #include "QuestManager.h"
 #include "QuestDisplayText.h"
 #include "SaveManager.h"
+#include <limits>
 #include "SceneManager.h"
 #include "ResourceManager.h"
 #include "GridRenderer.h"
@@ -1010,7 +1011,13 @@ void FieldScene::Update(
 
 		// Count the kill before the player can leave, even during the death clip.
 		if (m_CreditedEnemyIDs.insert(enemy->GetName()).second)
+		{
 			QUEST_MANAGER.NotifyEnemyKilled("Enemy");
+			// クエストと同じ討伐確定点で、素材を一度だけ獲得する。
+			auto& materials = SAVE_MANAGER.Data().MonsterMaterials;
+			if (materials < (std::numeric_limits<int>::max)())
+				++materials;
+		}
 
 		if (m_EnemyTurnSequenceActive)
 			continue;
@@ -4108,3 +4115,4 @@ UpdatePlayerVisibility()
 			GetDeviceContext(),
 			m_VisibilityMap);
 }
+

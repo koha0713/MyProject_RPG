@@ -7,6 +7,7 @@
 #include "SaveManager.h"
 #include "InputManager.h"
 #include <limits>
+#include <utility>
 #include "SceneManager.h"
 
 #include "SpriteRenderer.h"
@@ -51,6 +52,18 @@ namespace
 	constexpr int TownDepth = 28;
 	constexpr float TownCellSize = 2.0f;
 
+	constexpr int InnPrice = 50;
+	constexpr int MaterialPrice = 15;
+	constexpr int PotionBuyPrice = 30;
+	constexpr int PotionSellPrice = 15;
+	constexpr int TownMaxValue = (std::numeric_limits<int>::max)();
+
+	// 施設パネルの入力と描画で、基準解像度から同じ座標を使う。
+	Vector2 FacilityPoint(float x, float y)
+	{
+		return Vector2(x * Window::GetWidth() / 1280.0f, y * Window::GetHeight() / 720.0f);
+	}
+
 	struct TownCameraPreset
 	{
 		Vector3 Position;
@@ -72,7 +85,7 @@ namespace
 	// 広場から見て、奥の街道に城門、左右に施設を置く。
 	const TownShortcut TownShortcuts[] = {
 		{ L"冒険者ギルド", TownSceneState::GuildInterior, {15,12}, false, {12,10}, {15,10}, {15,11}, "Assets/Textures/Town/UI_ギルドA.png" },
-		{ L"ショップ", TownSceneState::Shop, {9,12}, false, {12,10}, {9,10}, {9,11}, nullptr },
+
 		{ L"酒場", TownSceneState::Tavern, {8,7}, false, {12,7}, {10,7}, {9,7}, "Assets/Textures/Town/UI_酒場A.png" },
 		{ L"宿屋", TownSceneState::Inn, {16,8}, false, {12,8}, {14,8}, {15,8}, "Assets/Textures/Town/UI_宿屋A.png" },
 		{ L"市場", TownSceneState::Market, {18,14}, false, {12,14}, {16,14}, {17,14}, "Assets/Textures/Town/UI_市場A.png" },
@@ -98,9 +111,7 @@ namespace
 		{ "TownGuild", "Assets/Models/Town/Guild.fbx",
 		  { 30.6f, 3.0f, 25.3f }, 3.000000f, -2.6529f, -1.6f, 2.30f,
 		"Assets/Models/Town/Guild_Tex.png"},
-		{ "TownShop", "Assets/Models/Town/Guild.fbx",
-		  { 18.0f, 3.0f, 24.0f }, 3.0f, 0.40f, -1.6f, 1.95f,
-		"Assets/Models/Town/Guild_Tex.png"},
+
 		{ "TownTavern", "Assets/Models/Town/Tavern.fbx",
 		  { 13.5f, 3.6f, 13.9f }, 4.0f, 1.25f, -1.6f, 2.05f ,
 		"Assets/Models/Town/Tavern_Tex.png"},
@@ -210,7 +221,10 @@ struct TownScene::TownDiorama
 	int CurrentLocation = -1;
 	int SelectedLocation = -1;
 	bool Interior = false;
-	bool ShopFromGuild = false;
+	bool MarketStoreOpen = false;
+	const wchar_t* FacilityMessage = L"";
+	std::wstring QuestFeedback;
+	float QuestFeedbackSeconds = 0.0f;
 	int Hovered = -1;
 	float Elapsed = 0.0f;
 	float Fade = 0.0f;
@@ -853,6 +867,7 @@ void TownScene::Update(
 
 	// 遷移中はUIコンポーネントも入力更新せず、複数画面の操作を防ぐ。
 	const float seconds = (std::min)(static_cast<float>(delta) / 1'000'000.0f, 0.1f);
+	town.QuestFeedbackSeconds = (std::max)(0.0f, town.QuestFeedbackSeconds - seconds);
 	if (town.Motion != TownDiorama::Phase::Ready)
 	{
 		// Field切替の直前にはTownが破棄されるため、この呼び出し後に参照しない。
@@ -864,7 +879,15 @@ void TownScene::Update(
 		(INPUT_MANAGER.IsKeyPressed(KeyCode::Escape) ||
 			INPUT_MANAGER.IsMousePressed(MouseButton::Right)))
 	{
-		ReturnToOverview();
+		if (m_CurrentState == TownSceneState::Shop)
+			ChangeState(TownSceneState::GuildInterior);
+		else if (m_CurrentState == TownSceneState::Market && town.MarketStoreOpen)
+		{
+			town.MarketStoreOpen = false;
+			town.FacilityMessage = L"";
+		}
+		else
+			ReturnToOverview();
 		return;
 	}
 
@@ -988,10 +1011,12 @@ void TownScene::Draw(
 	{
 		SpriteRenderer::Begin();
 		m_GameObjectManager.Draw();
+		DrawFacilityContent(false);
 		SpriteRenderer::End();
 
 		FontRenderer::Begin();
 		m_GameObjectManager.DrawFont();
+		DrawFacilityContent(true);
 		FontRenderer::End();
 	}
 	else
@@ -1012,7 +1037,8 @@ void TownScene::Draw(
 
 	if (ready)
 	{
-		const auto status = L"所持金 " + std::to_wstring(SAVE_MANAGER.Data().Gold) +
+		const auto status = L"第" + std::to_wstring(SAVE_MANAGER.Data().Day) +
+			L"日　所持金 " + std::to_wstring(SAVE_MANAGER.Data().Gold) +
 			L"  ランク " + std::to_wstring(QUEST_MANAGER.GetRank());
 		const Color gold(1.0f, 0.90f, 0.68f, 1.0f);
 		FontRenderer::Begin();
@@ -1061,8 +1087,10 @@ void TownScene::ChangeState(
 		return;
 	}
 
-	m_CurrentState =
-		state;
+	m_CurrentState = state;
+	m_Diorama->FacilityMessage = L"";
+	m_Diorama->MarketStoreOpen = false;
+	m_Diorama->QuestFeedbackSeconds = 0.0f;
 
 	// 場所ごとのBGM
 	switch (state)
@@ -1233,7 +1261,6 @@ void TownScene::UpdateTownOverview()
 
 	town.SelectSound->PlayOneShot(0.7f);
 	town.SelectedLocation = hovered;
-	town.ShopFromGuild = false;
 
 	// 同じ施設の入口に到着済みの場合だけ、入場または出発する。
 	if (town.CurrentLocation == hovered)
@@ -1283,16 +1310,6 @@ void TownScene::UpdateTownTransition(float seconds)
 		if (town.Elapsed >= TownFadeSeconds)
 		{
 			const auto destination = TownShortcuts[town.CurrentLocation].State;
-			if (destination == TownSceneState::Inn)
-			{
-				// 宿屋の回復と保存は従来どおり、宿屋への入場時にだけ行う。
-				for (auto& [id, player] : SAVE_MANAGER.Data().Players)
-				{
-					player.HP = player.MaxHP;
-					player.MP = player.MaxMP;
-				}
-				SAVE_MANAGER.Save();
-			}
 			ChangeState(destination);
 			town.Interior = true;
 			town.Begin(Phase::RevealInterior);
@@ -1358,7 +1375,7 @@ void TownScene::DrawTownShortcuts()
 		if (town.Icons[i])
 			continue;
 		const auto rect = ShortcutRect(i);
-		FontRenderer::DrawText(i == 1 ? L"店" : std::wstring(TownShortcuts[i].Label, 1),
+		FontRenderer::DrawText(std::wstring(TownShortcuts[i].Label, 1),
 			22.0f * rect.Size.y / 54.0f, rect.Position + rect.Size * 0.24f, rect.Size,
 			Color(1.0f, 0.91f, 0.68f, 1.0f));
 	}
@@ -1404,7 +1421,6 @@ void TownScene::UpdateGuildInterior()
 
 	if (m_UI->IsShopClicked())
 	{
-		m_Diorama->ShopFromGuild = true;
 		ChangeState(
 			TownSceneState::Shop);
 
@@ -1509,28 +1525,32 @@ void TownScene::UpdateReception()
 
 void TownScene::UpdateShop()
 {
-	if (!m_UI)
+	if (m_UI->IsShopBackClicked())
 	{
+		ChangeState(TownSceneState::GuildInterior);
 		return;
 	}
 
-	//=================================================
-	// TODO
-	//
-	// Monster素材等の専門買取を
-	// Item / Inventory完成後に実装する。
-	//=================================================
+	const int action = GetFacilityAction();
+	if (action != 0 && action != 1)
+		return;
 
-	if (m_UI->
-		IsShopBackClicked())
+	auto& data = SAVE_MANAGER.Data();
+	const int count = action == 0 ? (std::min)(1, data.MonsterMaterials) : data.MonsterMaterials;
+	if (count == 0)
 	{
-		if (m_Diorama->ShopFromGuild)
-			ChangeState(TownSceneState::GuildInterior);
-		else
-			ReturnToOverview();
-
+		m_Diorama->FacilityMessage = L"売却できる魔物素材がありません。";
 		return;
 	}
+	if (count > (TownMaxValue - data.Gold) / MaterialPrice)
+	{
+		m_Diorama->FacilityMessage = L"所持金の上限を超えるため売却できません。";
+		return;
+	}
+	auto previous = data;
+	data.MonsterMaterials -= count;
+	data.Gold += count * MaterialPrice;
+	CommitFacilityChange(std::move(previous), L"魔物素材を売却しました。");
 }
 
 //=====================================================
@@ -1718,8 +1738,11 @@ bool TownScene::ReportSelectedQuest()
 	// Gold belongs to the game session, not the quest board.
 	auto& gold = SAVE_MANAGER.Data().Gold;
 	const int maxGold = (std::numeric_limits<int>::max)();
-	gold += reward > maxGold - gold ? maxGold - gold : reward;
+	const int credited = (std::min)(reward, maxGold - gold);
+	gold += credited;
 	SAVE_MANAGER.Save();
+	m_Diorama->QuestFeedback = L"依頼達成　+" + std::to_wstring(credited) + L" G";
+	m_Diorama->QuestFeedbackSeconds = 2.5f;
 
 	OutputDebugStringA(
 		m_SelectedQuest->
@@ -1741,54 +1764,89 @@ bool TownScene::ReportSelectedQuest()
 
 void TownScene::UpdateInn()
 {
-	if (!m_UI)
-	{
-		return;
-	}
-
 	if (m_UI->IsInnBackClicked())
 	{
 		ReturnToOverview();
-
 		return;
 	}
-}
+	if (GetFacilityAction() != 0)
+		return;
 
-//=====================================================
-// Tavern
-//=====================================================
+	auto& data = SAVE_MANAGER.Data();
+	if (data.Gold < InnPrice || data.Players.empty() || data.Day >= TownMaxValue)
+	{
+		m_Diorama->FacilityMessage = data.Gold < InnPrice ? L"宿泊には50 G必要です。" :
+			(data.Players.empty() ? L"冒険から戻ると宿泊できます。" : L"日数が上限に達しました。");
+		return;
+	}
+
+	auto previous = data;
+	data.Gold -= InnPrice;
+	++data.Day;
+	for (auto& entry : data.Players)
+	{
+		entry.second.HP = entry.second.MaxHP;
+		entry.second.MP = entry.second.MaxMP;
+	}
+	CommitFacilityChange(std::move(previous), L"翌朝になり、HPとMPが全回復しました。");
+}
 
 void TownScene::UpdateTavern()
 {
-	if (!m_UI)
-	{
-		return;
-	}
-
 	if (m_UI->IsTavernBackClicked())
-	{
 		ReturnToOverview();
-
-		return;
-	}
 }
-
-//=====================================================
-// Market
-//=====================================================
 
 void TownScene::UpdateMarket()
 {
-	if (!m_UI)
+	auto& town = *m_Diorama;
+	if (m_UI->IsMarketBackClicked())
 	{
+		if (town.MarketStoreOpen)
+		{
+			town.MarketStoreOpen = false;
+			town.FacilityMessage = L"";
+		}
+		else
+			ReturnToOverview();
 		return;
 	}
 
-	if (m_UI->IsMarketBackClicked())
-	{
-		ReturnToOverview();
-
+	const int action = GetFacilityAction();
+	if (action < 0)
 		return;
+	if (!town.MarketStoreOpen)
+	{
+		if (action == 0)
+			town.MarketStoreOpen = true;
+		return;
+	}
+
+	auto& data = SAVE_MANAGER.Data();
+	auto previous = data;
+	if (action == 0)
+	{
+		if (data.Gold < PotionBuyPrice || data.Potions >= TownMaxValue)
+		{
+			town.FacilityMessage = data.Gold < PotionBuyPrice ? L"所持金が足りません。" :
+				L"所持数が上限に達しました。";
+			return;
+		}
+		++data.Potions;
+		data.Gold -= PotionBuyPrice;
+		CommitFacilityChange(std::move(previous), L"回復薬を購入しました。");
+	}
+	else if (action == 1)
+	{
+		if (data.Potions == 0 || data.Gold > TownMaxValue - PotionSellPrice)
+		{
+			town.FacilityMessage = data.Potions == 0 ? L"売却できる回復薬がありません。" :
+				L"所持金が上限に達しました。";
+			return;
+		}
+		--data.Potions;
+		data.Gold += PotionSellPrice;
+		CommitFacilityChange(std::move(previous), L"回復薬を売却しました。");
 	}
 }
 
@@ -1812,3 +1870,134 @@ void TownScene::UpdateCastle()
 }
 
 
+
+
+bool TownScene::CommitFacilityChange(GameSaveData previous, const wchar_t* message)
+{
+	// 書き込み失敗時は、料金・在庫・回復をまとめて取り消す。
+	if (!SAVE_MANAGER.Save())
+	{
+		SAVE_MANAGER.Data() = std::move(previous);
+		m_Diorama->FacilityMessage = L"保存に失敗したため取引を取り消しました。";
+		return false;
+	}
+	m_Diorama->FacilityMessage = message;
+	return true;
+}
+
+int TownScene::GetFacilityAction() const
+{
+#ifdef _DEBUG
+	if (ImGui::GetCurrentContext() && ImGui::GetIO().WantCaptureMouse)
+		return -1;
+#endif
+	if (!INPUT_MANAGER.IsMousePressed(MouseButton::Left))
+		return -1;
+
+	const auto mouse = INPUT_MANAGER.GetMousePosition();
+	const auto position = FacilityPoint(440.0f, 395.0f);
+	const auto size = FacilityPoint(184.0f, 44.0f);
+	for (int i = 0; i < 2; ++i)
+	{
+		const auto button = position + FacilityPoint(214.0f * i, 0.0f);
+		if (mouse.x >= button.x && mouse.x < button.x + size.x &&
+			mouse.y >= button.y && mouse.y < button.y + size.y)
+			return i;
+	}
+	return -1;
+}
+
+void TownScene::DrawFacilityContent(bool textPass)
+{
+	const auto& data = SAVE_MANAGER.Data();
+	const auto& town = *m_Diorama;
+	const wchar_t* title = nullptr;
+	std::wstring description;
+	const wchar_t* actions[2] = {};
+	switch (m_CurrentState)
+	{
+	case TownSceneState::GuildInterior:
+		if (textPass)
+		{
+			const Color gold(1.0f, 0.9f, 0.68f, 1.0f);
+			FontRenderer::DrawText(L"報告", 24.0f, Vector2(115, 190), Vector2(200, 48), gold);
+			FontRenderer::DrawText(L"素材買取", 24.0f, Vector2(435, 335), Vector2(175, 48), gold);
+			FontRenderer::DrawText(L"依頼", 24.0f, Vector2(1040, 185), Vector2(200, 48), gold);
+		}
+		return;
+	case TownSceneState::Reception:
+		if (textPass && town.QuestFeedbackSeconds > 0.0f)
+			FontRenderer::DrawText(town.QuestFeedback, 24.0f, FacilityPoint(445, 582),
+				FacilityPoint(420, 45), Color(1.0f, 0.9f, 0.68f, 1.0f));
+		return;
+	case TownSceneState::Shop:
+		title = L"魔物素材買取所";
+		description = L"魔物素材 ×" + std::to_wstring(data.MonsterMaterials) +
+			L"　単価 " + std::to_wstring(MaterialPrice) + L" G\nまとめて売却 " +
+			std::to_wstring(static_cast<long long>(MaterialPrice) * data.MonsterMaterials) + L" G";
+		actions[0] = L"1個売却";
+		actions[1] = L"すべて売却";
+		break;
+	case TownSceneState::Inn:
+		title = L"宿屋";
+		description = L"一泊 " + std::to_wstring(InnPrice) + L" G\n翌朝まで休み、仲間全員のHPとMPを回復します。";
+		actions[0] = L"泊まる";
+		break;
+	case TownSceneState::Market:
+		title = town.MarketStoreOpen ? L"市場　道具屋" : L"市場";
+		if (town.MarketStoreOpen)
+		{
+			description = L"回復薬 ×" + std::to_wstring(data.Potions) +
+				L"\n購入 " + std::to_wstring(PotionBuyPrice) +
+				L" G　売却 " + std::to_wstring(PotionSellPrice) + L" G";
+			actions[0] = L"1個購入";
+			actions[1] = L"1個売却";
+		}
+		else
+		{
+			description = L"利用する店を選んでください。";
+			actions[0] = L"道具屋";
+		}
+		break;
+	case TownSceneState::Tavern:
+		title = L"酒場　旅人の噂";
+		description = L"北の森で魔物の数が増えている。\n街道では商人が襲われたという話だ。\n古い遺跡で妙な光を見た者もいる。";
+		break;
+	case TownSceneState::Castle:
+		title = L"王城　受付";
+		description = L"ただいま謁見の予定はありません。";
+		break;
+	default:
+		return;
+	}
+
+	if (!textPass && town.Solid)
+	{
+		SpriteRenderer::Draw(town.Solid.Get(), FacilityPoint(380, 150), FacilityPoint(520, 370),
+			Color(0.06f, 0.08f, 0.12f, 0.94f));
+		for (int i = 0; i < 2; ++i)
+		{
+			if (actions[i])
+				SpriteRenderer::Draw(town.Solid.Get(), FacilityPoint(440 + 214.0f * i, 395),
+					FacilityPoint(184, 44), Color(0.40f, 0.30f, 0.16f, 1.0f));
+		}
+	}
+	if (!textPass)
+		return;
+
+	const Color textColor(1.0f, 0.92f, 0.74f, 1.0f);
+	const float scale = FacilityPoint(0, 1).y;
+	FontRenderer::DrawText(title, 28.0f * scale, FacilityPoint(420, 180),
+		FacilityPoint(440, 42), textColor);
+	FontRenderer::DrawText(description, 20.0f * scale, FacilityPoint(420, 246),
+		FacilityPoint(450, 125), textColor);
+	for (int i = 0; i < 2; ++i)
+	{
+		if (actions[i])
+			FontRenderer::DrawText(actions[i], 19.0f * scale, FacilityPoint(456 + 214.0f * i, 404),
+				FacilityPoint(165, 31), textColor);
+	}
+	if (*town.FacilityMessage)
+		FontRenderer::DrawText(town.FacilityMessage, 17.0f * scale, FacilityPoint(420, 461),
+			FacilityPoint(460, 42), textColor);
+}

@@ -563,13 +563,13 @@ void GuildQuestUI::RefreshQuestBoard()
 
 		ConfigureText(
 			entry.NameText,
-			QuestDisplayName(
-				quest->GetName()),
+			QuestDisplayName(quest->GetName()) + L"\n\n討伐依頼\n報酬 " +
+				std::to_wstring(quest->GetRewardGold()) + L" G",
 			x + 25.0f,
 			y + 45.0f,
 			width - 50.0f,
-			60.0f,
-			24.0f);
+			180.0f,
+			22.0f);
 	}
 }
 
@@ -965,7 +965,7 @@ void GuildQuestUI::UpdateDetailText()
 
 	ConfigureText(
 		m_ReceptionDetailProgress,
-		progressText,
+		progressText + L"　報酬 " + std::to_wstring(m_SelectedQuest->GetRewardGold()) + L" G",
 		100.0f,
 		310.0f,
 		480.0f,
@@ -1038,7 +1038,7 @@ void GuildQuestUI::ShowQuestDetail()
 	//=================================================
 
 	const std::wstring stateText =
-		std::wstring(L"状態：") +
+		std::wstring(L"討伐依頼　状態：") +
 		GetQuestStateText(
 			m_SelectedQuest->GetState());
 
@@ -1531,3 +1531,4 @@ bool GuildQuestUI::IsClicked(
 
 	return button->IsClicked();
 }
+

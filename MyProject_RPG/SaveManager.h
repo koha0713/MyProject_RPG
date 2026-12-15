@@ -29,6 +29,9 @@ struct QuestSaveData
 struct GameSaveData
 {
     int Gold = 0;
+    int Day = 1;
+    int MonsterMaterials = 0;
+    int Potions = 0;
     std::map<std::string, PlayerSaveData> Players;
     std::vector<QuestSaveData> Quests;
 };
@@ -57,3 +60,4 @@ private:
 };
 
 #define SAVE_MANAGER SaveManager::GetInstance()
+

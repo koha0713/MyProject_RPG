@@ -1,4 +1,4 @@
-#include "SaveManager.h"
+﻿#include "SaveManager.h"
 
 #include <filesystem>
 #include <fstream>
@@ -49,6 +49,12 @@ namespace
             !integer("GOLD", 0, MaxValue, data.Gold) ||
             !integer("PLAYER_COUNT", 0, MaxRecords, playerCount) ||
             !integer("QUEST_COUNT", 0, MaxRecords, questCount))
+            return false;
+
+        // 旧セーブに項目がない場合はGameSaveDataの初期値を使う。
+        if ((fields.count("DAY") && !integer("DAY", 1, MaxValue, data.Day)) ||
+            (fields.count("MATERIALS") && !integer("MATERIALS", 0, MaxValue, data.MonsterMaterials)) ||
+            (fields.count("POTIONS") && !integer("POTIONS", 0, MaxValue, data.Potions)))
             return false;
 
         for (int i = 0; i < playerCount; ++i)
@@ -112,6 +118,9 @@ namespace
         write("VERSION", 1);
         write("SCENE", "TownScene");
         write("GOLD", data.Gold);
+        write("DAY", data.Day);
+        write("MATERIALS", data.MonsterMaterials);
+        write("POTIONS", data.Potions);
         write("PLAYER_COUNT", data.Players.size());
         int index = 0;
         for (const auto& [id, player] : data.Players)
@@ -183,3 +192,4 @@ bool SaveManager::Save()
     m_SaveFailed = !WriteSave(m_Data);
     return !m_SaveFailed;
 }
+
