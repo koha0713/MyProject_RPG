@@ -444,6 +444,12 @@
     <ClInclude Include="CombatFaction.h">
       <Filter>ソース ファイル\System\Chara</Filter>
     </ClInclude>
+    <ClInclude Include="SaveManager.h">
+      <Filter>ヘッダー ファイル</Filter>
+    </ClInclude>
+    <ClInclude Include="ProgressText.h">
+      <Filter>ヘッダー ファイル</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="Main.cpp">
@@ -656,6 +662,9 @@
     <ClCompile Include="CharaSoundComponent.cpp">
       <Filter>ソース ファイル\Component\Chara</Filter>
     </ClCompile>
+    <ClCompile Include="SaveManager.cpp">
+      <Filter>ソース ファイル</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <FxCompile Include="VS_Model.hlsl">
@@ -732,5 +741,6 @@
     <None Include="ShadowCommon.hlsli">
       <Filter>リソース ファイル</Filter>
     </None>
+    <None Include="Assets\Data\Quest\DefeatQuest.txt" />
   </ItemGroup>
 </Project>

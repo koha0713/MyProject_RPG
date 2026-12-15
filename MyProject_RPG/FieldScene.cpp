@@ -1,4 +1,4 @@
-#include "FieldScene.h"
+ï»¿#include "FieldScene.h"
 #include "DebugUI.h"
 #include "FieldSceneUI.h"
 #include "Renderer.h"
@@ -19,7 +19,7 @@
 
 #include "AnimatorComponent.h"
 
-// PlayerŠÖŒW
+// Playeré–¢ä¿‚
 #include "CharacterStatusComponent.h"
 #include "PlayerActionType.h"
 #include "PlayerControllerComponent.h"
@@ -27,7 +27,7 @@
 #include "PlayerActionComponent.h"
 #include "CharaSoundComponent.h"
 
-// BattleŠÖŒW
+// Battleé–¢ä¿‚
 #include "TargetingSystem.h"
 
 #include "WarriorClassComponent.h"
@@ -37,7 +37,7 @@
 #include "RogueClassComponent.h"
 #include "ClericClassComponent.h"
 
-// UIŠÖŒW
+// UIé–¢ä¿‚
 #include "UIImageComponent.h"
 #include "UIRectComponent.h"
 #include "UIButtonComponent.h"
@@ -51,6 +51,7 @@
 #include "InputManager.h"
 #include "SoundManager.h"
 #include "QuestManager.h"
+#include "QuestDisplayText.h"
 #include "SaveManager.h"
 #include "SceneManager.h"
 #include "ResourceManager.h"
@@ -87,7 +88,7 @@ namespace
 			return;
 		}
 
-		// ¶‚©‚ç—Dæ‚µA‚»‚ÌFBX‚É“o˜^‚³‚ê‚Ä‚¢‚éƒNƒŠƒbƒv‚ğ‘I‚ÔB
+		// å·¦ã‹ã‚‰å„ªå…ˆã—ã€ãã®FBXã«ç™»éŒ²ã•ã‚Œã¦ã„ã‚‹ã‚¯ãƒªãƒƒãƒ—ã‚’é¸ã¶ã€‚
 		const auto choose = [animator](std::initializer_list<ID> candidates)
 			{
 				for (const ID id : candidates)
@@ -197,8 +198,8 @@ void FieldScene::Initialize()
 		// Cell Size
 		//=====================================================
 		//
-		// •K‚¸Šù‘¶GridMap‚Æ“¯‚¶’l‚É‚·‚éB
-		// 1.0f‚Í—áB
+		// å¿…ãšæ—¢å­˜GridMapã¨åŒã˜å€¤ã«ã™ã‚‹ã€‚
+		// 1.0fã¯ä¾‹ã€‚
 		//=====================================================
 
 		m_TerrainRenderer->
@@ -243,16 +244,16 @@ void FieldScene::Initialize()
 		// Water Normal Map
 		//=====================================================
 		//
-		// ResourceManager‘¤‚Å“¯ˆêƒpƒX‚ÌTexture‚ÍƒLƒƒƒbƒVƒ…‚³‚ê‚é‚½‚ßA
-		// –ˆ‰ñV‹Kƒ[ƒh‚³‚ê‚é‚í‚¯‚Å‚Í‚È‚¢B
+		// ResourceManagerå´ã§åŒä¸€ãƒ‘ã‚¹ã®Textureã¯ã‚­ãƒ£ãƒƒã‚·ãƒ¥ã•ã‚Œã‚‹ãŸã‚ã€
+		// æ¯å›æ–°è¦ãƒ­ãƒ¼ãƒ‰ã•ã‚Œã‚‹ã‚ã‘ã§ã¯ãªã„ã€‚
 		//=====================================================
 
 		std::shared_ptr<Texture> waterNormal =
 			RESOURCE_MANAGER.LoadTexture(
 				"Assets/Textures/Terrain/WaterNormal_1.png");
 
-		// “Ç‚İ‚İ¸”s‚ànullptr‚ğ“n‚¹‚éB
-		// Renderer‘¤‚ÅIsValid()‚ğŠm”F‚·‚éİŒvB
+		// èª­ã¿è¾¼ã¿å¤±æ•—æ™‚ã‚‚nullptrã‚’æ¸¡ã›ã‚‹ã€‚
+		// Rendererå´ã§IsValid()ã‚’ç¢ºèªã™ã‚‹è¨­è¨ˆã€‚
 		m_TerrainRenderer->
 			SetWaterNormalMaps(
 				waterNormal,
@@ -342,7 +343,7 @@ void FieldScene::Initialize()
 			"VisibilityTexture Initialize failed.\n");
 	}
 
-	// GameObject‚Ì‰Šú‰»
+	// GameObjectã®åˆæœŸåŒ–
 	{
 		//=====================================================
 		// Character Map Load
@@ -362,7 +363,7 @@ void FieldScene::Initialize()
 		}
 
 		//=====================================================
-		// Character¶¬
+		// Characterç”Ÿæˆ
 		//=====================================================
 
 		for (const CharacterSpawnData& spawnData :
@@ -399,7 +400,7 @@ void FieldScene::Initialize()
 			}
 		}
 		//====================
-		// Camera¶¬
+		// Cameraç”Ÿæˆ
 		//====================
 		{
 			auto* cameraObject =
@@ -425,7 +426,7 @@ void FieldScene::Initialize()
 						10.0f,
 						23.0f);
 
-					// Œ´“_•ûŒü‚ğŒü‚­‰Šú’l
+					// åŸç‚¹æ–¹å‘ã‚’å‘ãåˆæœŸå€¤
 					cameraTransform->SetRotation(
 						-0.9f,
 						0.0f,
@@ -479,8 +480,8 @@ void FieldScene::Initialize()
 
 		if (!players.empty())
 		{
-			// Å‰‚ÌPlayer‚ğHUD•\¦‘ÎÛ‚É‚·‚éB
-			// Camera‚Í‚±‚±‚Å‚ÍˆÚ“®‚³‚¹‚È‚¢B
+			// æœ€åˆã®Playerã‚’HUDè¡¨ç¤ºå¯¾è±¡ã«ã™ã‚‹ã€‚
+			// Cameraã¯ã“ã“ã§ã¯ç§»å‹•ã•ã›ãªã„ã€‚
 			m_FocusedPlayer =
 				players.front();
 		}
@@ -541,11 +542,11 @@ void FieldScene::Initialize()
 			toon.ShadowThreshold =
 				0.30f;
 
-			// “ú’†‚È‚Ì‚Å’†ŠÔF‚Í‚©‚È‚è–¾‚é‚ß
+			// æ—¥ä¸­ãªã®ã§ä¸­é–“è‰²ã¯ã‹ãªã‚Šæ˜ã‚‹ã‚
 			toon.MidToneIntensity =
 				0.92f;
 
-			// ‰e‚Å‚àF‚ª’×‚ê‚È‚¢’ö“x
+			// å½±ã§ã‚‚è‰²ãŒæ½°ã‚Œãªã„ç¨‹åº¦
 			toon.ShadowIntensity =
 				0.65f;
 
@@ -597,7 +598,7 @@ void FieldScene::Initialize()
 
 			if (model)
 			{
-				// g—p‚·‚éƒ‚ƒfƒ‹‚ÌÀÛ‚ÌƒpƒX‚É•ÏX‚·‚é
+				// ä½¿ç”¨ã™ã‚‹ãƒ¢ãƒ‡ãƒ«ã®å®Ÿéš›ã®ãƒ‘ã‚¹ã«å¤‰æ›´ã™ã‚‹
 				const bool result =
 					model->SetModel(
 						"Assets/Models/field/House_1.fbx");
@@ -682,7 +683,7 @@ void FieldScene::Update(
 
 	UpdatePlayerVisibility();
 	//=================================================
-	// Inputæ“¾
+	// Inputå–å¾—
 	//=================================================
 
 	const Vector2& mousePosition =
@@ -709,7 +710,7 @@ void FieldScene::Update(
 		IsKeyPressed(
 			KeyCode::Escape);
 
-	// ’nŒ`LOD•\¦—p
+	// åœ°å½¢LODè¡¨ç¤ºç”¨
 	if (m_TerrainRenderer)
 	{
 		m_TerrainRenderer->SetCameraPosition(
@@ -721,12 +722,12 @@ void FieldScene::Update(
 	}
 
 	//=================================================
-	// ’ÊíPlayer“ü—Í‚ğ~‚ß‚é‚©
+	// é€šå¸¸Playerå…¥åŠ›ã‚’æ­¢ã‚ã‚‹ã‹
 	//=================================================
 	//
-	// RadialMenu‚âTargetSelection’†‚ÉA
-	// Šù‘¶‚ÌUpdatePlayerInput()‚ª“¯‚É“®‚­‚Æ
-	// ˆÚ“®EUŒ‚‚È‚Ç‚ªŒë”­“®‚·‚é‰Â”\«‚ª‚ ‚éB
+	// RadialMenuã‚„TargetSelectionä¸­ã«ã€
+	// æ—¢å­˜ã®UpdatePlayerInput()ãŒåŒæ™‚ã«å‹•ãã¨
+	// ç§»å‹•ãƒ»æ”»æ’ƒãªã©ãŒèª¤ç™ºå‹•ã™ã‚‹å¯èƒ½æ€§ãŒã‚ã‚‹ã€‚
 	//=================================================
 
 	bool blockNormalPlayerInput =
@@ -736,11 +737,11 @@ void FieldScene::Update(
 	// Player Action Cancel
 	//=================================================
 	//
-	// RadialMenu / TargetSelection’†‚Í
-	// ‰EƒNƒŠƒbƒN‚Ü‚½‚ÍEsc‚ÅƒLƒƒƒ“ƒZƒ‹B
+	// RadialMenu / TargetSelectionä¸­ã¯
+	// å³ã‚¯ãƒªãƒƒã‚¯ã¾ãŸã¯Escã§ã‚­ãƒ£ãƒ³ã‚»ãƒ«ã€‚
 	//
-	// Update‘S‘Ì‚Í~‚ß‚¸A
-	// ‚±‚ÌFrame‚Ì’ÊíPlayer“ü—Í‚¾‚¯~‚ß‚éB
+	// Updateå…¨ä½“ã¯æ­¢ã‚ãšã€
+	// ã“ã®Frameã®é€šå¸¸Playerå…¥åŠ›ã ã‘æ­¢ã‚ã‚‹ã€‚
 	//=================================================
 
 	if (rightPressed ||
@@ -771,21 +772,21 @@ void FieldScene::Update(
 			leftHeld,
 			leftReleased);
 
-		// Radial‘€ìŠJnŒã‚ÍA
-		// Šù‘¶Player“ü—Í‚Æ‹£‡‚³‚¹‚È‚¢B
+		// Radialæ“ä½œé–‹å§‹å¾Œã¯ã€
+		// æ—¢å­˜Playerå…¥åŠ›ã¨ç«¶åˆã•ã›ãªã„ã€‚
 		blockNormalPlayerInput =
 			true;
 	}
 
 	//=================================================
-	// Radial / Target Selection’†
+	// Radial / Target Selectionä¸­
 	//=================================================
 	//
-	// Mouse‚ğ—£‚µ‚½Frame‚Å
-	// BeginActionSelection()‚É‚æ‚Á‚Ä
-	// TargetSelection‚ÖˆÚs‚·‚éê‡‚ª‚ ‚éB
+	// Mouseã‚’é›¢ã—ãŸFrameã§
+	// BeginActionSelection()ã«ã‚ˆã£ã¦
+	// TargetSelectionã¸ç§»è¡Œã™ã‚‹å ´åˆãŒã‚ã‚‹ã€‚
 	//
-	// ‚»‚Ìê‡‚à’ÊíPlayer“ü—Í‚Í~‚ß‚éB
+	// ãã®å ´åˆã‚‚é€šå¸¸Playerå…¥åŠ›ã¯æ­¢ã‚ã‚‹ã€‚
 	//=================================================
 
 	if (m_PlayerInputMode ==
@@ -810,8 +811,8 @@ void FieldScene::Update(
 	// Action Execution State
 	//=================================================
 	//
-	// Controller‘¤‚ÅAction‚ªŠ®—¹‚µ‚½‚çA
-	// FieldScene‚ÌInputMode‚à’Êíó‘Ô‚Ö–ß‚·B
+	// Controllerå´ã§ActionãŒå®Œäº†ã—ãŸã‚‰ã€
+	// FieldSceneã®InputModeã‚‚é€šå¸¸çŠ¶æ…‹ã¸æˆ»ã™ã€‚
 	//=================================================
 	if (m_PlayerInputMode ==
 		PlayerInputMode::Executing)
@@ -840,8 +841,8 @@ void FieldScene::Update(
 				m_PlayerInputMode =
 					PlayerInputMode::None;
 
-				// HUD•\¦‘ÎÛ‚Íc‚·‚ªA
-				// ‘€ì‘ÎÛ‘I‘ğ‚Íˆê“x‰ğœ‚·‚éB
+				// HUDè¡¨ç¤ºå¯¾è±¡ã¯æ®‹ã™ãŒã€
+				// æ“ä½œå¯¾è±¡é¸æŠã¯ä¸€åº¦è§£é™¤ã™ã‚‹ã€‚
 				m_SelectedPlayer =
 					nullptr;
 			}
@@ -849,7 +850,7 @@ void FieldScene::Update(
 	}
 
 	//=====================================
-	// UI•\¦ó‘ÔXV
+	// UIè¡¨ç¤ºçŠ¶æ…‹æ›´æ–°
 	//=====================================
 
 	UpdateNextTurnButton();
@@ -861,9 +862,9 @@ void FieldScene::Update(
 		//=================================================
 		//
 		// m_FocusedPlayer:
-		// Œ»İHUD‚ÖÚ×•\¦‚·‚éPlayerB
+		// ç¾åœ¨HUDã¸è©³ç´°è¡¨ç¤ºã™ã‚‹Playerã€‚
 		//
-		// m_SelectedPlayer‚Æ‚Í•ª—£‚·‚éB
+		// m_SelectedPlayerã¨ã¯åˆ†é›¢ã™ã‚‹ã€‚
 		//=================================================
 
 		m_FieldUI->Update(
@@ -874,15 +875,15 @@ void FieldScene::Update(
 		// Player Icon Click
 		//=================================================
 		//
-		// ¶‰ºPlayerˆê——‚©‚ç‘I‘ğ‚µ‚½ê‡‚Ì‚İA
+		// å·¦ä¸‹Playerä¸€è¦§ã‹ã‚‰é¸æŠã—ãŸå ´åˆã®ã¿ã€
 		//
-		// EHUD•\¦‘ÎÛ‚ğ•ÏX
-		// ECamera‚ğ‘ÎÛPlayer‚ÖˆÚ“®
+		// ãƒ»HUDè¡¨ç¤ºå¯¾è±¡ã‚’å¤‰æ›´
+		// ãƒ»Cameraã‚’å¯¾è±¡Playerã¸ç§»å‹•
 		//
-		// ‚·‚éB
+		// ã™ã‚‹ã€‚
 		//
-		// 3DƒLƒƒƒ‰‚ğ’¼Ú‘I‘ğ‚µ‚½ê‡‚Æ‚Í
-		// Camera‹““®‚ğ•ª—£‚·‚éB
+		// 3Dã‚­ãƒ£ãƒ©ã‚’ç›´æ¥é¸æŠã—ãŸå ´åˆã¨ã¯
+		// CameraæŒ™å‹•ã‚’åˆ†é›¢ã™ã‚‹ã€‚
 		//=================================================
 
 		GameObject* clickedPlayer =
@@ -893,7 +894,7 @@ void FieldScene::Update(
 			!clickedPlayer->IsDestroy())
 		{
 			//=============================================
-			// HUD•\¦‘ÎÛ•ÏX
+			// HUDè¡¨ç¤ºå¯¾è±¡å¤‰æ›´
 			//=============================================
 
 			m_FocusedPlayer =
@@ -919,8 +920,8 @@ void FieldScene::Update(
 				// Camera Distance
 				//=========================================
 				//
-				// Œ»İ‚ÌFieldCamera‚É‡‚í‚¹‚Ä
-				// Œã‚Å’²®‰Â”\B
+				// ç¾åœ¨ã®FieldCameraã«åˆã‚ã›ã¦
+				// å¾Œã§èª¿æ•´å¯èƒ½ã€‚
 				//=========================================
 
 				constexpr float CAMERA_DISTANCE =
@@ -936,9 +937,9 @@ void FieldScene::Update(
 			// World Input Block
 			//=============================================
 			//
-			// UI‚ğƒNƒŠƒbƒN‚µ‚½Mouse“ü—Í‚ªA
-			// “¯‚¶Frame‚Å3D Player‘I‘ğ‚â
-			// ƒ}ƒX‘€ì‚Ö—¬‚ê‚é‚Ì‚ğ–h~‚·‚éB
+			// UIã‚’ã‚¯ãƒªãƒƒã‚¯ã—ãŸMouseå…¥åŠ›ãŒã€
+			// åŒã˜Frameã§3D Playeré¸æŠã‚„
+			// ãƒã‚¹æ“ä½œã¸æµã‚Œã‚‹ã®ã‚’é˜²æ­¢ã™ã‚‹ã€‚
 			//=============================================
 
 			blockNormalPlayerInput =
@@ -947,7 +948,7 @@ void FieldScene::Update(
 	}
 
 	//=====================================
-	// PlayerTurn’†‚Ìˆ—
+	// PlayerTurnä¸­ã®å‡¦ç†
 	//=====================================
 
 	if (m_TurnManager.IsPlayerTurn())
@@ -987,11 +988,11 @@ void FieldScene::Update(
 
 	CheckPlayerTurnEnd();
 
-	// s“®‚ÌÁ”ï‚Æƒ^[ƒ“ŠJn‚Ì‰ñ•œ‚ğA“¯‚¶ƒtƒŒ[ƒ€‚ÌHUD‚É”½‰f‚·‚éB
+	// è¡Œå‹•ã®æ¶ˆè²»ã¨ã‚¿ãƒ¼ãƒ³é–‹å§‹æ™‚ã®å›å¾©ã‚’ã€åŒã˜ãƒ•ãƒ¬ãƒ¼ãƒ ã®HUDã«åæ˜ ã™ã‚‹ã€‚
 	RefreshPlayerHUD();
 
 	//=====================================
-	// ‹AŠÒ”»’è
+	// å¸°é‚„åˆ¤å®š
 	//=====================================
 
 	for (auto* enemy : m_gameObjectManager.FindByTag(Tag::Enemy))
@@ -1017,7 +1018,7 @@ void FieldScene::Update(
 		auto* animation = enemy->GetComponent<CharacterAnimationComponent>();
 		if (animation)
 		{
-			// €–Só‘Ô‚ğŠm’è‚µAÄ¶‚ªI‚í‚é‚Ü‚Åƒ‚ƒfƒ‹‚ğc‚·B
+			// æ­»äº¡çŠ¶æ…‹ã‚’ç¢ºå®šã—ã€å†ç”ŸãŒçµ‚ã‚ã‚‹ã¾ã§ãƒ¢ãƒ‡ãƒ«ã‚’æ®‹ã™ã€‚
 			animation->ChangeState(CharacterAnimationState::Dead);
 			if (!animation->IsDeathAnimationFinished())
 			{
@@ -1095,7 +1096,7 @@ void FieldScene::Update(
 				const GridPosition exitPosition =
 					fieldExit->
 					GetGridPosition();
-				// Exit‚ÌGrid‚Ö“’B‚µ‚½‚ç©“®‘JˆÚ
+				// Exitã®Gridã¸åˆ°é”ã—ãŸã‚‰è‡ªå‹•é·ç§»
 				if (playerPosition ==
 					exitPosition)
 				{
@@ -1106,7 +1107,7 @@ void FieldScene::Update(
 					if (audioSource)
 					{
 						audioSource->SetSoundPath(
-							L"Assets/Sounds/SE/Œˆ’èƒ{ƒ^ƒ“‚ğ‰Ÿ‚·2.wav");
+							L"Assets/Sounds/SE/æ±ºå®šãƒœã‚¿ãƒ³ã‚’æŠ¼ã™2.wav");
 						audioSource->
 							PlayOneShot(
 								1.0f);
@@ -1119,16 +1120,16 @@ void FieldScene::Update(
 	}
 
 	//=====================================
-	// Enemy€–Sˆ—
+	// Enemyæ­»äº¡å‡¦ç†
 	//=====================================
-	// “Gƒ^[ƒ“‡‚Ì”z—ñ‚ª¶ƒ|ƒCƒ“ƒ^‚ğ‚ÂŠÔ‚ÍA“G‚Ìíœ—\–ñ‚ğ‘Ò‚ÂB
+	// æ•µã‚¿ãƒ¼ãƒ³é †ã®é…åˆ—ãŒç”Ÿãƒã‚¤ãƒ³ã‚¿ã‚’æŒã¤é–“ã¯ã€æ•µã®å‰Šé™¤äºˆç´„ã‚’å¾…ã¤ã€‚
 
 }
 
 void FieldScene::Draw(uint64_t delta)
 {
 	//====================
-	// Cameraİ’è
+	// Cameraè¨­å®š
 	//====================
 
 	if (m_MainCamera)
@@ -1166,8 +1167,8 @@ void FieldScene::Draw(uint64_t delta)
 				cameraTransform->
 				GetPosition();
 
-			// Terrain’†S•t‹ß‚Ö‡‚í‚¹‚é‚½‚ß
-			// ‚‚³•ûŒü‚Í0‚Æ‚µ‚Äˆµ‚¤B
+			// Terrainä¸­å¿ƒä»˜è¿‘ã¸åˆã‚ã›ã‚‹ãŸã‚
+			// é«˜ã•æ–¹å‘ã¯0ã¨ã—ã¦æ‰±ã†ã€‚
 			shadowFocus.y =
 				0.0f;
 		}
@@ -1181,18 +1182,18 @@ void FieldScene::Draw(uint64_t delta)
 
 	Renderer::EndShadowPass();
 
-	// GameObject‚Ì•`‰æ
+	// GameObjectã®æç”»
 	m_gameObjectManager.DrawWorld();
 
 	//=================================================
 	// Selected Action Range
 	//=================================================
 	//
-	// ’Êí‚ÍRange‚ğ•\¦‚µ‚È‚¢B
+	// é€šå¸¸æ™‚ã¯Rangeã‚’è¡¨ç¤ºã—ãªã„ã€‚
 	//
-	// RadialMenu‚©‚çAction‚ğ‘I‘ğ‚µA
-	// TargetSelectionó‘Ô‚É‚È‚Á‚½ê‡‚Ì‚İ
-	// ‘I‘ğ’†Action‚ÌRange‚ğ•\¦‚·‚éB
+	// RadialMenuã‹ã‚‰Actionã‚’é¸æŠã—ã€
+	// TargetSelectionçŠ¶æ…‹ã«ãªã£ãŸå ´åˆã®ã¿
+	// é¸æŠä¸­Actionã®Rangeã‚’è¡¨ç¤ºã™ã‚‹ã€‚
 	//=================================================
 
 	if (m_TurnManager.IsPlayerTurn() &&
@@ -1217,7 +1218,7 @@ void FieldScene::Draw(uint64_t delta)
 			PlayerActionComponent>();
 
 		//=================================================
-		// •K—vComponentŠm”F
+		// å¿…è¦Componentç¢ºèª
 		//=================================================
 		if (gridPosition &&
 			controller &&
@@ -1230,7 +1231,7 @@ void FieldScene::Draw(uint64_t delta)
 				GetGridPosition();
 
 			//=================================================
-			// Actiong—p‰Â”\Šm”F
+			// Actionä½¿ç”¨å¯èƒ½ç¢ºèª
 			//=================================================
 
 			if (playerAction->
@@ -1264,7 +1265,7 @@ void FieldScene::Draw(uint64_t delta)
 
 					case PlayerActionType::Move:
 					{
-						// s“®—Í‚©‚çAŒ»İ‚ÌƒNƒ‰ƒX‚ªˆÚ“®‚Å‚«‚éÅ‘å•à”‚ğæ“¾‚·‚éB
+						// è¡Œå‹•åŠ›ã‹ã‚‰ã€ç¾åœ¨ã®ã‚¯ãƒ©ã‚¹ãŒç§»å‹•ã§ãã‚‹æœ€å¤§æ­©æ•°ã‚’å–å¾—ã™ã‚‹ã€‚
 						const int moveRangeDistance =
 							playerAction->GetMoveStepBudget();
 
@@ -1304,9 +1305,9 @@ void FieldScene::Draw(uint64_t delta)
 						// Unit / Grid Target
 						//=====================================
 						//
-						// TargetPattern‚ğ‚ÂAction‚ÍA
-						// TargetingSystem‚ÅÀÛ‚É‘I‘ğ‰Â”\‚È
-						// Cell‚ğæ“¾‚·‚éB
+						// TargetPatternã‚’æŒã¤Actionã¯ã€
+						// TargetingSystemã§å®Ÿéš›ã«é¸æŠå¯èƒ½ãª
+						// Cellã‚’å–å¾—ã™ã‚‹ã€‚
 						//=====================================
 
 						if ((definition.TargetMode ==
@@ -1339,10 +1340,10 @@ void FieldScene::Draw(uint64_t delta)
 						// Direction Target
 						//=====================================
 						//
-						// MouseˆÊ’u‚©‚ç4•ûŒü‚ğŒˆ’è‚µA
-						// EffectPattern‚»‚Ì‚à‚Ì‚ğPreview‚·‚éB
+						// Mouseä½ç½®ã‹ã‚‰4æ–¹å‘ã‚’æ±ºå®šã—ã€
+						// EffectPatternãã®ã‚‚ã®ã‚’Previewã™ã‚‹ã€‚
 						//
-						// Enemy‚Ì—L–³‚ÉŠÖŒW‚È‚­•\¦‚·‚éB
+						// Enemyã®æœ‰ç„¡ã«é–¢ä¿‚ãªãè¡¨ç¤ºã™ã‚‹ã€‚
 						//=====================================
 
 						if (definition.TargetMode ==
@@ -1387,7 +1388,7 @@ void FieldScene::Draw(uint64_t delta)
 												offset.Y
 										};
 
-										// MapŠO‚Í•`‰æ‚µ‚È‚¢B
+										// Mapå¤–ã¯æç”»ã—ãªã„ã€‚
 										if (!m_GridMap.IsInside(
 											cellPosition))
 										{
@@ -1416,7 +1417,7 @@ void FieldScene::Draw(uint64_t delta)
 
 					case PlayerActionType::Item:
 					{
-						// InventoryÀ‘•Œã‚É‘Î‰B
+						// Inventoryå®Ÿè£…å¾Œã«å¯¾å¿œã€‚
 						break;
 					}
 
@@ -1440,27 +1441,27 @@ void FieldScene::Draw(uint64_t delta)
         if (!quest.IsActive() && !quest.IsReadyToReport())
             continue;
         const auto& name = quest.GetName();
-        const std::wstring label = std::wstring(name.begin(), name.end()) +
+        const std::wstring label = QuestDisplayName(name) +
             L"  " + std::to_wstring(quest.GetCurrentCount()) + L"/" +
             std::to_wstring(quest.GetRequiredCount()) +
-            (quest.IsReadyToReport() ? L"  - Report at the guild" : L"");
+            (quest.IsReadyToReport() ? L"ã€€ã‚®ãƒ«ãƒ‰ã§å ±å‘Šã§ãã¾ã™" : L"");
         FontRenderer::DrawText(label, 20.0f, Vector2(24.0f, questY),
             Vector2(560.0f, 30.0f), Color(1.0f, 0.92f, 0.75f, 1.0f));
         questY += 30.0f;
     }
 	FontRenderer::End();
 
-	// ƒfƒoƒbƒOUI‚Ì•`‰æ
+	// ãƒ‡ãƒãƒƒã‚°UIã®æç”»
 	DebugUI::RegisterDebugFunction([this]()
 		{
-			// GameObject‚ÌDebugUI•`‰æ
+			// GameObjectã®DebugUIæç”»
 			m_gameObjectManager.DrawDebugUI();
 		});
 
 }
 
 //====================
-// Playerˆ—
+// Playerå‡¦ç†
 //====================
 void FieldScene::UpdatePlayerInput()
 {
@@ -1499,11 +1500,11 @@ void FieldScene::UpdatePlayerInput()
 		cell->Occupant;
 
 	//=================================================
-	// PlayerˆÈŠO‚Í’Êíó‘Ô‚Å‚Íˆ—‚µ‚È‚¢
+	// Playerä»¥å¤–ã¯é€šå¸¸çŠ¶æ…‹ã§ã¯å‡¦ç†ã—ãªã„
 	//=================================================
 	//
-	// ‹ó‚«ƒ}ƒX / Enemy‚ÍA
-	// Action‘I‘ğŒã‚ÌTargetSelection‚Åˆ—‚·‚éB
+	// ç©ºããƒã‚¹ / Enemyã¯ã€
+	// Actioné¸æŠå¾Œã®TargetSelectionã§å‡¦ç†ã™ã‚‹ã€‚
 	//=================================================
 
 	if (!occupant ||
@@ -1526,8 +1527,8 @@ void FieldScene::UpdatePlayerInput()
 		return;
 	}
 
-	// s“®’†Player‚©‚ç‚Í
-	// RadialMenu‚ğŠJ‚©‚È‚¢B
+	// è¡Œå‹•ä¸­Playerã‹ã‚‰ã¯
+	// RadialMenuã‚’é–‹ã‹ãªã„ã€‚
 	if (!controller->
 		IsActionFinished())
 	{
@@ -1538,23 +1539,23 @@ void FieldScene::UpdatePlayerInput()
 	// Player Selection
 	//=================================================
 
-	// ‘€ì‘ÎÛB
+	// æ“ä½œå¯¾è±¡ã€‚
 	m_SelectedPlayer =
 		occupant;
 
-	// HUD•\¦‘ÎÛB
+	// HUDè¡¨ç¤ºå¯¾è±¡ã€‚
 	m_FocusedPlayer =
 		occupant;
 
 	//=================================================
-	// Radial PressŠJn
+	// Radial Pressé–‹å§‹
 	//=================================================
 	//
-	// ‚±‚Ì“_‚Å‚ÍMenu‚Í•\¦‚µ‚È‚¢B
+	// ã“ã®æ™‚ç‚¹ã§ã¯Menuã¯è¡¨ç¤ºã—ãªã„ã€‚
 	//
-	// UpdateRadialInput()‚Å
-	// m_RadialHoldThreshold‚ğ’´‚¦‚½“_‚Å
-	// OpenRadialMenu()‚³‚ê‚éB
+	// UpdateRadialInput()ã§
+	// m_RadialHoldThresholdã‚’è¶…ãˆãŸæ™‚ç‚¹ã§
+	// OpenRadialMenu()ã•ã‚Œã‚‹ã€‚
 	//=================================================
 
 	BeginRadialPress(
@@ -1586,7 +1587,7 @@ void FieldScene::BeginEnemyTurnSequence()
 		true;
 
 	//=================================================
-	// ŠeEnemy‚ğŸ‚Ìs“®‰Â”\ó‘Ô‚Ö–ß‚·
+	// å„Enemyã‚’æ¬¡ã®è¡Œå‹•å¯èƒ½çŠ¶æ…‹ã¸æˆ»ã™
 	//=================================================
 
 	for (GameObject* enemy :
@@ -1618,7 +1619,7 @@ void FieldScene::UpdateEnemyTurnSequence()
 	}
 
 	//=================================================
-	// ‘SEnemyI—¹
+	// å…¨Enemyçµ‚äº†
 	//=================================================
 
 	if (m_CurrentEnemyIndex >=
@@ -1630,14 +1631,14 @@ void FieldScene::UpdateEnemyTurnSequence()
 	}
 
 	//=================================================
-	// Œ»İEnemyæ“¾
+	// ç¾åœ¨Enemyå–å¾—
 	//=================================================
 
 	GameObject* enemy =
 		m_EnemyTurnOrder[
 			m_CurrentEnemyIndex];
 
-	// –³Œø‚ÈEnemy‚ÍŸ‚ÖB
+	// ç„¡åŠ¹ãªEnemyã¯æ¬¡ã¸ã€‚
 	if (!enemy ||
 		enemy->IsDestroy())
 	{
@@ -1679,7 +1680,7 @@ void FieldScene::UpdateEnemyTurnSequence()
 	}
 
 	//=================================================
-	// s“®ŠJn
+	// è¡Œå‹•é–‹å§‹
 	//=================================================
 	if (!m_EnemyActionStarted)
 	{
@@ -1687,7 +1688,7 @@ void FieldScene::UpdateEnemyTurnSequence()
 			enemy->GetComponent<CharacterAnimationComponent>();
 		if (animation && animation->IsHitReacting())
 		{
-			// ”í’eI—¹Œã‚É‚±‚Ì“G‚Ìƒ^[ƒ“‚ğŠJn‚·‚éB
+			// è¢«å¼¾çµ‚äº†å¾Œã«ã“ã®æ•µã®ã‚¿ãƒ¼ãƒ³ã‚’é–‹å§‹ã™ã‚‹ã€‚
 			return;
 		}
 
@@ -1696,11 +1697,11 @@ void FieldScene::UpdateEnemyTurnSequence()
 	}
 
 	//=================================================
-	// s“®I—¹‘Ò‚¿
+	// è¡Œå‹•çµ‚äº†å¾…ã¡
 	//=================================================
 	//
-	// Attack’†‚È‚çEnemyAI::Update()‚ª
-	// AnimationI—¹‚Ü‚ÅFinished‚É‚µ‚È‚¢B
+	// Attackä¸­ãªã‚‰EnemyAI::Update()ãŒ
+	// Animationçµ‚äº†ã¾ã§Finishedã«ã—ãªã„ã€‚
 	//
 
 	if (!enemyAI->
@@ -1710,7 +1711,7 @@ void FieldScene::UpdateEnemyTurnSequence()
 	}
 
 	//=================================================
-	// Ÿ‚ÌEnemy‚Ö
+	// æ¬¡ã®Enemyã¸
 	//=================================================
 
 	++m_CurrentEnemyIndex;
@@ -1718,7 +1719,7 @@ void FieldScene::UpdateEnemyTurnSequence()
 	m_EnemyActionStarted =
 		false;
 
-	// ÅŒã‚ÌEnemy‚Ü‚ÅI‚í‚Á‚½ê‡B
+	// æœ€å¾Œã®Enemyã¾ã§çµ‚ã‚ã£ãŸå ´åˆã€‚
 	if (m_CurrentEnemyIndex >=
 		m_EnemyTurnOrder.size())
 	{
@@ -1739,8 +1740,8 @@ void FieldScene::EndEnemyTurnSequence()
 	m_EnemyTurnSequenceActive =
 		false;
 
-	// Enemy‘Sˆõ‚Ìs“®Š®—¹Œã‚É‚Ì‚İ
-	// PlayerTurn‚Ö–ß‚·B
+	// Enemyå…¨å“¡ã®è¡Œå‹•å®Œäº†å¾Œã«ã®ã¿
+	// PlayerTurnã¸æˆ»ã™ã€‚
 	m_TurnManager.
 		EndEnemyTurn();
 
@@ -1766,26 +1767,26 @@ void FieldScene::EndEnemyTurnSequence()
 				continue;
 			}
 
-			// PlayerTurnŠJn‚É
-			// MovePoints‚Æs“®ó‘Ô‚ğ–¾¦“I‚É‰Šú‰»‚·‚éB
+			// PlayerTurné–‹å§‹æ™‚ã«
+			// MovePointsã¨è¡Œå‹•çŠ¶æ…‹ã‚’æ˜ç¤ºçš„ã«åˆæœŸåŒ–ã™ã‚‹ã€‚
 			controller->StartPlayerTurn(
 				m_TurnManager.GetTurnCount());
 		}
 
-		// V‚µ‚¢PlayerTurn‚Å‚Í
-		// ’N‚à‘I‘ğ‚³‚ê‚Ä‚¢‚È‚¢ó‘Ô‚É‚·‚éB
+		// æ–°ã—ã„PlayerTurnã§ã¯
+		// èª°ã‚‚é¸æŠã•ã‚Œã¦ã„ãªã„çŠ¶æ…‹ã«ã™ã‚‹ã€‚
 		m_SelectedPlayer =
 			nullptr;
 	}
 }
 
 
-// ƒLƒƒƒ‰ƒNƒ^[¶¬ŠÖ”
+// ã‚­ãƒ£ãƒ©ã‚¯ã‚¿ãƒ¼ç”Ÿæˆé–¢æ•°
 GameObject* FieldScene::CreatePlayer(
 	const CharacterSpawnData& data)
 {
 	//=================================================
-	// Œ»İ‘Î‰‚µ‚Ä‚¢‚éPlayerTypeŠm”F
+	// ç¾åœ¨å¯¾å¿œã—ã¦ã„ã‚‹PlayerTypeç¢ºèª
 	//=================================================
 
 	//if (data.Type == "Enemy")
@@ -1806,8 +1807,8 @@ GameObject* FieldScene::CreatePlayer(
 		return nullptr;
 	}
 
-	// ID‚ğGameObject–¼‚Æ‚µ‚Äg—p‚·‚éB
-	// MapDataã‚ÅŠeCharacter‚ğˆêˆÓ‚É¯•Ê‚Å‚«‚éB
+	// IDã‚’GameObjectåã¨ã—ã¦ä½¿ç”¨ã™ã‚‹ã€‚
+	// MapDataä¸Šã§å„Characterã‚’ä¸€æ„ã«è­˜åˆ¥ã§ãã‚‹ã€‚
 	player->SetName(
 		data.ID);
 
@@ -1849,7 +1850,7 @@ GameObject* FieldScene::CreatePlayer(
 	}
 
 	//=================================================
-	// Player Type•Ê Modelİ’è
+	// Player Typeåˆ¥ Modelè¨­å®š
 	//=================================================
 
 	if (data.Type == "Warrior")
@@ -1955,7 +1956,7 @@ GameObject* FieldScene::CreatePlayer(
 		return nullptr;
 	}
 
-	// ‰ŠúAnimation
+	// åˆæœŸAnimation
 	model->PlayAnimation(
 		AnimationID::Idle,
 		true,
@@ -1996,18 +1997,18 @@ GameObject* FieldScene::CreatePlayer(
 	auto* sound =
 		player->AddComponent<CharaSoundComponent>();
 	std::vector<std::wstring> paths = {
-		L"Assets/Sound/SE/Œˆ’èƒ{ƒ^ƒ“‚ğ‰Ÿ‚·2.wav",
+		L"Assets/Sound/SE/æ±ºå®šãƒœã‚¿ãƒ³ã‚’æŠ¼ã™2.wav",
 		L"Assets/Sound/SE/Walk.wav",
-		L"Assets/Sound/SE/Battle/Œ•‚Åa‚é2.wav",
-		L"Assets/Sound/SE/Battle/Œ•‚Åa‚é2.wav",
-		L"Assets/Sound/SE/Battle/Œ•‚Åa‚é2.wav",
-		L"Assets/Sound/SE/Battle/Œ•‚Åa‚é2.wav",
-		L"Assets/Sound/SE/Battle/Œ•‚Åa‚é2.wav",
-		L"Assets/Sound/SE/Battle/Œ•‚Åa‚é2.wav",
-		L"Assets/Sound/SE/Battle/Œ•‚Åa‚é2.wav",
-		L"Assets/Sound/SE/Battle/Œ•‚Åa‚é2.wav",
-		L"Assets/Sound/SE/Battle/Œ•‚Åa‚é2.wav",
-		L"Assets/Sound/SE/Battle/Œ•‚Åa‚é2.wav" };
+		L"Assets/Sound/SE/Battle/å‰£ã§æ–¬ã‚‹2.wav",
+		L"Assets/Sound/SE/Battle/å‰£ã§æ–¬ã‚‹2.wav",
+		L"Assets/Sound/SE/Battle/å‰£ã§æ–¬ã‚‹2.wav",
+		L"Assets/Sound/SE/Battle/å‰£ã§æ–¬ã‚‹2.wav",
+		L"Assets/Sound/SE/Battle/å‰£ã§æ–¬ã‚‹2.wav",
+		L"Assets/Sound/SE/Battle/å‰£ã§æ–¬ã‚‹2.wav",
+		L"Assets/Sound/SE/Battle/å‰£ã§æ–¬ã‚‹2.wav",
+		L"Assets/Sound/SE/Battle/å‰£ã§æ–¬ã‚‹2.wav",
+		L"Assets/Sound/SE/Battle/å‰£ã§æ–¬ã‚‹2.wav",
+		L"Assets/Sound/SE/Battle/å‰£ã§æ–¬ã‚‹2.wav" };
 	sound->SetAllSoundPath(paths);
 
 	//=================================================
@@ -2082,7 +2083,7 @@ GameObject* FieldScene::CreatePlayer(
 
 			status->SetBaseMoveRange(2);
 
-			// b’èDamage’lB
+			// æš«å®šDamageå€¤ã€‚
 			status->SetAttackPower(3);
 		}
 		else if (data.Type == "Wizard")
@@ -2264,7 +2265,7 @@ GameObject* FieldScene::CreateEnemy(
 	const CharacterSpawnData& data)
 {
 	//=================================================
-	// Œ»İ‘Î‰‚µ‚Ä‚¢‚éEnemyTypeŠm”F
+	// ç¾åœ¨å¯¾å¿œã—ã¦ã„ã‚‹EnemyTypeç¢ºèª
 	//=================================================
 
 	if (data.Type != "Enemy")
@@ -2285,8 +2286,8 @@ GameObject* FieldScene::CreateEnemy(
 		return nullptr;
 	}
 
-	// “G‚ª•¡”‚¢‚Ä‚à¯•Ê‚Å‚«‚é‚æ‚¤A
-	// MapData‚ÌID‚ğg—p‚·‚éB
+	// æ•µãŒè¤‡æ•°ã„ã¦ã‚‚è­˜åˆ¥ã§ãã‚‹ã‚ˆã†ã€
+	// MapDataã®IDã‚’ä½¿ç”¨ã™ã‚‹ã€‚
 	enemy->SetName(
 		data.ID);
 
@@ -2391,8 +2392,8 @@ GameObject* FieldScene::CreateEnemy(
 	//=================================================
 	// CharacterAnimation
 	//=================================================
-	// æ‚ÉSetModel()‚ÅFBX‚ÌƒNƒŠƒbƒv‚ğ“o˜^‚µA
-	// ‚»‚ÌŒã‚Åƒvƒƒtƒ@ƒCƒ‹‚ğİ’è‚·‚éB
+	// å…ˆã«SetModel()ã§FBXã®ã‚¯ãƒªãƒƒãƒ—ã‚’ç™»éŒ²ã—ã€
+	// ãã®å¾Œã§ãƒ—ãƒ­ãƒ•ã‚¡ã‚¤ãƒ«ã‚’è¨­å®šã™ã‚‹ã€‚
 	enemy->AddComponent<CharacterAnimationComponent>();
 	ConfigureEnemyAnimations(
 		*enemy, EnemyModelType::Humanoid);
@@ -2404,7 +2405,7 @@ void FieldScene::CreateTerrainTile(
 	const TerrainCellData& terrainData)
 {
 	//=================================================
-	// GameObject¶¬
+	// GameObjectç”Ÿæˆ
 	//=================================================
 
 	GameObject* terrainObject =
@@ -2445,7 +2446,7 @@ void FieldScene::CreateTerrainTile(
 	}
 
 	//=================================================
-	// Terrainî•ñ
+	// Terrainæƒ…å ±
 	//=================================================
 
 	auto* terrain =
@@ -2476,8 +2477,8 @@ void FieldScene::CreateTerrainTile(
 		return;
 	}
 
-	// TerrainType‚É‰‚¶‚Ä
-	// •`‰æModel‚ğİ’è‚·‚éB
+	// TerrainTypeã«å¿œã˜ã¦
+	// æç”»Modelã‚’è¨­å®šã™ã‚‹ã€‚
 	switch (terrainData.Type)
 	{
 	case TerrainType::Grass:
@@ -2500,7 +2501,7 @@ void FieldScene::CreateTerrainTile(
 
 		switch (connection)
 		{
-			// I’[Fã‚ğŠî€
+			// çµ‚ç«¯ï¼šä¸Šã‚’åŸºæº–
 		case 0:
 		case 1:
 			modelPath = "Assets/Models/field/Road_End.obj";
@@ -2525,7 +2526,7 @@ void FieldScene::CreateTerrainTile(
 			rotationY = 270.0f;
 			break;
 
-			// ’¼ü
+			// ç›´ç·š
 		case 5:
 		case 10:
 			modelPath = "Assets/Models/field/Road_Straight.obj";
@@ -2533,7 +2534,7 @@ void FieldScene::CreateTerrainTile(
 			rotationY = (connection == 10) ? -90.0f : 0.0f;
 			break;
 
-			// ‹È‚ª‚èŠpFã{‰E‚ğŠî€
+			// æ›²ãŒã‚Šè§’ï¼šä¸Šï¼‹å³ã‚’åŸºæº–
 		case 3:
 		case 6:
 		case 12:
@@ -2550,7 +2551,7 @@ void FieldScene::CreateTerrainTile(
 			}
 			break;
 
-			// Tš˜HFã{‰E{¶‚ğŠî€
+			// Tå­—è·¯ï¼šä¸Šï¼‹å³ï¼‹å·¦ã‚’åŸºæº–
 		case 11:
 		case 7:
 		case 14:
@@ -2567,7 +2568,7 @@ void FieldScene::CreateTerrainTile(
 			}
 			break;
 
-			// \š˜H
+			// åå­—è·¯
 		case 15:
 			modelPath = "Assets/Models/field/Road_Cross.obj";
 			texturePath = "Assets/Models/field/Road_Cross_Albedo.png";
@@ -2583,19 +2584,19 @@ void FieldScene::CreateTerrainTile(
 		}
 
 		//=============================================
-		// ƒ‚ƒfƒ‹‚ÆƒeƒNƒXƒ`ƒƒ‚Ìİ’è
+		// ãƒ¢ãƒ‡ãƒ«ã¨ãƒ†ã‚¯ã‚¹ãƒãƒ£ã®è¨­å®š
 		//=============================================
 
 		model->SetModel(modelPath);
 		model->SetTexture(0, texturePath);
 
 		//=============================================
-		// ‰ñ“]İ’è
+		// å›è»¢è¨­å®š
 		//=============================================
 
 		if (transform)
 		{
-			// “x”‚©‚çƒ‰ƒWƒAƒ“‚É•ÏŠ·‚·‚éB
+			// åº¦æ•°ã‹ã‚‰ãƒ©ã‚¸ã‚¢ãƒ³ã«å¤‰æ›ã™ã‚‹ã€‚
 			transform->SetRotation(
 				Vector3(
 					0.0f,
@@ -2639,12 +2640,12 @@ void FieldScene::CreateTerrainTile(
 	}
 
 	//=================================================
-	// Terrainˆê——‚Ö“o˜^
+	// Terrainä¸€è¦§ã¸ç™»éŒ²
 	//=================================================
 	//
-	// «—ˆ“I‚È•`‰æ‹——£”»’è‚Å‚Í
-	// GameObjectManager‘S‘Ì‚Å‚Í‚È‚­
-	// Terrain‚¾‚¯‚ğ‘–¸‚Å‚«‚éB
+	// å°†æ¥çš„ãªæç”»è·é›¢åˆ¤å®šã§ã¯
+	// GameObjectManagerå…¨ä½“ã§ã¯ãªã
+	// Terrainã ã‘ã‚’èµ°æŸ»ã§ãã‚‹ã€‚
 	//=================================================
 
 	m_TerrainObjects.push_back(
@@ -2652,7 +2653,7 @@ void FieldScene::CreateTerrainTile(
 }
 
 //=====================================================
-// ‘SPlayer ActionI—¹Šm”F
+// å…¨Player Actionçµ‚äº†ç¢ºèª
 //=====================================================
 bool FieldScene::AreAllPlayerActionsFinished() const
 {
@@ -2689,7 +2690,7 @@ bool FieldScene::AreAllPlayerActionsFinished() const
 }
 
 //=====================================================
-// ‘SPlayer APÁ”ïŠm”F
+// å…¨Player APæ¶ˆè²»ç¢ºèª
 //=====================================================
 
 bool FieldScene::AreAllPlayersOutOfAP() const
@@ -2698,8 +2699,8 @@ bool FieldScene::AreAllPlayersOutOfAP() const
 		m_gameObjectManager.FindByTag(
 			Tag::Player);
 
-	// Player‚ª‘¶İ‚µ‚È‚¢ê‡‚Í
-	// ©“®TurnI—¹‚³‚¹‚È‚¢B
+	// PlayerãŒå­˜åœ¨ã—ãªã„å ´åˆã¯
+	// è‡ªå‹•Turnçµ‚äº†ã•ã›ãªã„ã€‚
 	if (players.empty())
 	{
 		return false;
@@ -2726,8 +2727,8 @@ bool FieldScene::AreAllPlayersOutOfAP() const
 			continue;
 		}
 
-		// í“¬•s”\Character‚Í
-		// s“®‰Â”\Player‚Æ‚µ‚Äˆµ‚í‚È‚¢B
+		// æˆ¦é—˜ä¸èƒ½Characterã¯
+		// è¡Œå‹•å¯èƒ½Playerã¨ã—ã¦æ‰±ã‚ãªã„ã€‚
 		if (status->IsDead())
 		{
 			continue;
@@ -2736,25 +2737,25 @@ bool FieldScene::AreAllPlayersOutOfAP() const
 		foundAlivePlayer =
 			true;
 
-		// 1AP‚Å‚àc‚Á‚Ä‚¢‚éPlayer‚ª‚¢‚é‚È‚ç
-		// ‘SˆõAPØ‚ê‚Å‚Í‚È‚¢B
+		// 1APã§ã‚‚æ®‹ã£ã¦ã„ã‚‹PlayerãŒã„ã‚‹ãªã‚‰
+		// å…¨å“¡APåˆ‡ã‚Œã§ã¯ãªã„ã€‚
 		if (status->GetAP() > 0)
 		{
 			return false;
 		}
 	}
 
-	// ¶‘¶Player‚ª‘¶İ‚µA
-	// ‘SˆõAP 0‚È‚çtrueB
+	// ç”Ÿå­˜PlayerãŒå­˜åœ¨ã—ã€
+	// å…¨å“¡AP 0ãªã‚‰trueã€‚
 	return foundAlivePlayer;
 }
 
 //=====================================================
-// Player TurnI—¹”»’è
+// Player Turnçµ‚äº†åˆ¤å®š
 //=====================================================
 void FieldScene::CheckPlayerTurnEnd()
 {
-	// ÅŒã‚ÌAP‚ğÁ”ï‚µ‚Ä‚àAˆÚ“®‚â‰‰o‚ªI‚í‚é‚Ü‚Å‚Í“G‚Ö“n‚³‚È‚¢B
+	// æœ€å¾Œã®APã‚’æ¶ˆè²»ã—ã¦ã‚‚ã€ç§»å‹•ã‚„æ¼”å‡ºãŒçµ‚ã‚ã‚‹ã¾ã§ã¯æ•µã¸æ¸¡ã•ãªã„ã€‚
 	if (!m_TurnManager.IsPlayerTurn() ||
 		!AreAllPlayerActionsFinished())
 	{
@@ -2772,7 +2773,7 @@ void FieldScene::CheckPlayerTurnEnd()
 
 void FieldScene::EndPlayerPhase()
 {
-	// è“®E©“®‚Æ‚à‚ÉA“ü—Í‚ğ‰ğœ‚µ‚Ä‚©‚çƒtƒF[ƒY‚ği‚ß‚éB
+	// æ‰‹å‹•ãƒ»è‡ªå‹•ã¨ã‚‚ã«ã€å…¥åŠ›ã‚’è§£é™¤ã—ã¦ã‹ã‚‰ãƒ•ã‚§ãƒ¼ã‚ºã‚’é€²ã‚ã‚‹ã€‚
 	CancelPlayerActionSelection();
 	m_SelectedPlayer = nullptr;
 
@@ -2810,7 +2811,7 @@ void FieldScene::RefreshPlayerHUD()
 	const bool isTargetSelection =
 		m_PlayerInputMode == PlayerInputMode::TargetSelection;
 
-	// HUD‚Éo‚µ‚Ä‚¢‚é–{l‚Ìs“®‚¾‚¯‚ğ—\‚·‚éB
+	// HUDã«å‡ºã—ã¦ã„ã‚‹æœ¬äººã®è¡Œå‹•ã ã‘ã‚’äºˆå‘Šã™ã‚‹ã€‚
 	if (m_TurnManager.IsPlayerTurn() &&
 		m_SelectedPlayer &&
 		m_SelectedPlayer == m_FocusedPlayer &&
@@ -2822,7 +2823,7 @@ void FieldScene::RefreshPlayerHUD()
 
 		if (action == PlayerActionType::Move)
 		{
-			// Move‚Íƒ‰ƒWƒAƒ‹ã‚Å‚Í—\‚¹‚¸AˆÚ“®æ‚Ìƒ}ƒX‚Å”»’è‚·‚éB
+			// Moveã¯ãƒ©ã‚¸ã‚¢ãƒ«ä¸Šã§ã¯äºˆå‘Šã›ãšã€ç§»å‹•å…ˆã®ãƒã‚¹ã§åˆ¤å®šã™ã‚‹ã€‚
 			if (isTargetSelection)
 			{
 				GridPosition hoveredGrid{};
@@ -2840,7 +2841,7 @@ void FieldScene::RefreshPlayerHUD()
 		else if (const auto* playerAction =
 			m_SelectedPlayer->GetComponent<PlayerActionComponent>())
 		{
-			// UŒ‚EƒXƒLƒ‹‚Í]—ˆ‚Ç‚¨‚ès“®’è‹`‚ÌAP‚ğ—\‚·‚éB
+			// æ”»æ’ƒãƒ»ã‚¹ã‚­ãƒ«ã¯å¾“æ¥ã©ãŠã‚Šè¡Œå‹•å®šç¾©ã®APã‚’äºˆå‘Šã™ã‚‹ã€‚
 			const auto definition = playerAction->GetActionDefinition(action);
 
 			if (definition.Enabled &&
@@ -2853,7 +2854,7 @@ void FieldScene::RefreshPlayerHUD()
 		}
 	}
 
-	// ƒJ[ƒ\ƒ‹‚ª—LŒø‚Èƒ}ƒX‚©‚çŠO‚ê‚½ƒtƒŒ[ƒ€‚Å—\‚ğÁ‚·B
+	// ã‚«ãƒ¼ã‚½ãƒ«ãŒæœ‰åŠ¹ãªãƒã‚¹ã‹ã‚‰å¤–ã‚ŒãŸãƒ•ãƒ¬ãƒ¼ãƒ ã§äºˆå‘Šã‚’æ¶ˆã™ã€‚
 	m_FieldUI->SetAPPreview(previewAP, previewType);
 	m_FieldUI->RefreshPlayerHUD(m_FocusedPlayer);
 }
@@ -2886,7 +2887,7 @@ void FieldScene::BeginRadialPress(
 	}
 
 	//=================================================
-	// PressŠJn
+	// Pressé–‹å§‹
 	//=================================================
 
 	m_RadialPressActive =
@@ -2904,8 +2905,8 @@ void FieldScene::BeginRadialPress(
 	m_HasRadialAction =
 		false;
 
-	// ‚±‚Ì’iŠK‚Å‚Í‚Ü‚¾•\¦‚µ‚È‚¢B
-	// HoldThreshold‚ğ’´‚¦‚½“_‚ÅŠJ‚­B
+	// ã“ã®æ®µéšã§ã¯ã¾ã è¡¨ç¤ºã—ãªã„ã€‚
+	// HoldThresholdã‚’è¶…ãˆãŸæ™‚ç‚¹ã§é–‹ãã€‚
 }
 
 //=====================================================
@@ -2932,8 +2933,8 @@ void FieldScene::UpdateRadialInput(
 			delta) *
 		0.001f;
 
-	// Menu‚ª‚Ü‚¾ŠJ‚¢‚Ä‚¢‚È‚¢’iŠK‚¾‚¯
-	// HoldŠÔ‚ğ‰ÁZ‚·‚éB
+	// MenuãŒã¾ã é–‹ã„ã¦ã„ãªã„æ®µéšã ã‘
+	// Holdæ™‚é–“ã‚’åŠ ç®—ã™ã‚‹ã€‚
 	if (m_PlayerInputMode !=
 		PlayerInputMode::RadialMenu &&
 		leftHeld)
@@ -2974,7 +2975,7 @@ void FieldScene::UpdateRadialInput(
 
 		if (CalculateRadialAction(deltaX, deltaY, action))
 		{
-			// ƒ‰ƒWƒAƒ‹“ü—Í‚Å‚Ís“®Œó•â‚¾‚¯‚ğXV‚·‚éB
+			// ãƒ©ã‚¸ã‚¢ãƒ«å…¥åŠ›ã§ã¯è¡Œå‹•å€™è£œã ã‘ã‚’æ›´æ–°ã™ã‚‹ã€‚
 			m_HasRadialAction = true;
 			m_RadialAction = action;
 			m_RadialMenuUI.SetHighlightedAction(action);
@@ -3004,7 +3005,7 @@ void FieldScene::UpdateRadialInput(
 	}
 
 	//=================================================
-	// Menu‚ªŠJ‚­‘O‚ÉMouse‚ğ—£‚µ‚½
+	// MenuãŒé–‹ãå‰ã«Mouseã‚’é›¢ã—ãŸ
 	//=================================================
 
 	m_RadialPressActive =
@@ -3106,19 +3107,19 @@ void FieldScene::ConfirmRadialAction()
 		m_RadialAction;
 
 	//=================================================
-	// Action‘I‘ğ
+	// Actioné¸æŠ
 	//=================================================
 
 	BeginActionSelection(
 		action);
 
 	//=================================================
-	// RadialMenuI—¹
+	// RadialMenuçµ‚äº†
 	//=================================================
 	//
-	// TargetSelection‚Öi‚ñ‚¾ê‡‚Å‚àA
-	// ‘I‘ğ•s‰Â‚ÅNone‚Ö–ß‚Á‚½ê‡‚Å‚àA
-	// RadialMenu©‘Ì‚Í•K‚¸•Â‚¶‚éB
+	// TargetSelectionã¸é€²ã‚“ã å ´åˆã§ã‚‚ã€
+	// é¸æŠä¸å¯ã§Noneã¸æˆ»ã£ãŸå ´åˆã§ã‚‚ã€
+	// RadialMenuè‡ªä½“ã¯å¿…ãšé–‰ã˜ã‚‹ã€‚
 	//=================================================
 
 	m_RadialMenuUI.
@@ -3165,12 +3166,12 @@ bool FieldScene::CalculateRadialAction(
 	// Angle
 	//=================================================
 	//
-	// ScreenÀ•W‚Í
-	// +X = ‰E
-	// +Y = ‰º
+	// Screenåº§æ¨™ã¯
+	// +X = å³
+	// +Y = ä¸‹
 	//
-	// atan2(-Y, X) ‚É‚·‚é‚±‚Æ‚Å
-	// ã•ûŒü‚ğ’Êí‚Ì”ŠwÀ•W‚Æ‚µ‚Äˆµ‚¤B
+	// atan2(-Y, X) ã«ã™ã‚‹ã“ã¨ã§
+	// ä¸Šæ–¹å‘ã‚’é€šå¸¸ã®æ•°å­¦åº§æ¨™ã¨ã—ã¦æ‰±ã†ã€‚
 	//=================================================
 
 	const float angle =
@@ -3185,15 +3186,15 @@ bool FieldScene::CalculateRadialAction(
 		Pi * 2.0f;
 
 	//=================================================
-	// ã•ûŒü‚ğSector 0‚É‚·‚é
+	// ä¸Šæ–¹å‘ã‚’Sector 0ã«ã™ã‚‹
 	//=================================================
 	//
 	// atan2:
 	//
-	// ‰E = 0
-	// ã = +PI/2
+	// å³ = 0
+	// ä¸Š = +PI/2
 	//
-	// ã‚ğ0“x‚É•ÏŠ·‚·‚éB
+	// ä¸Šã‚’0åº¦ã«å¤‰æ›ã™ã‚‹ã€‚
 	//=================================================
 
 	float radialAngle =
@@ -3218,10 +3219,10 @@ bool FieldScene::CalculateRadialAction(
 	// 6 Sector
 	//=================================================
 	//
-	// 1Sector = 60“xB
+	// 1Sector = 60åº¦ã€‚
 	//
-	// ‹«ŠE‚ğ}30“x‚É‚·‚é‚½‚ß
-	// ”¼Sector•ª‚¸‚ç‚µ‚Ä‚©‚çindex‰»‚·‚éB
+	// å¢ƒç•Œã‚’Â±30åº¦ã«ã™ã‚‹ãŸã‚
+	// åŠSectoråˆ†ãšã‚‰ã—ã¦ã‹ã‚‰indexåŒ–ã™ã‚‹ã€‚
 	//=================================================
 
 	constexpr float sectorSize =
@@ -3322,11 +3323,11 @@ void FieldScene::BeginActionSelection(
 	}
 
 	//=================================================
-	// Actiong—p‰Â”\Šm”F
+	// Actionä½¿ç”¨å¯èƒ½ç¢ºèª
 	//=================================================
 	//
-	// AP / MP•s‘«‚Ìê‡‚à
-	// TargetSelection‚Ö‚Íi‚Ü‚È‚¢B
+	// AP / MPä¸è¶³ã®å ´åˆã‚‚
+	// TargetSelectionã¸ã¯é€²ã¾ãªã„ã€‚
 	//=================================================
 	if (!playerAction->
 		CanUseAction(
@@ -3336,7 +3337,7 @@ void FieldScene::BeginActionSelection(
 			"[FieldScene] "
 			"Selected action cannot be used.\n");
 
-		// AP / MP•s‘«‚à’Êíó‘Ô‚Ö–ß‚·B
+		// AP / MPä¸è¶³æ™‚ã‚‚é€šå¸¸çŠ¶æ…‹ã¸æˆ»ã™ã€‚
 		m_PlayerInputMode =
 			PlayerInputMode::None;
 
@@ -3379,7 +3380,7 @@ void FieldScene::BeginActionSelection(
 
 	case TargetingMode::Self:
 	{
-		// Self Action‚ÍTarget‘I‘ğ•s—vB
+		// Self Actionã¯Targeté¸æŠä¸è¦ã€‚
 		PlayerActionRequest request;
 
 		request.Type =
@@ -3394,8 +3395,8 @@ void FieldScene::BeginActionSelection(
 		}
 		else
 		{
-			// Skill–¢À‘•‚È‚Ç‚ÅŠJn‚Å‚«‚È‚©‚Á‚½ê‡‚Í
-			// RadialMenu‚Ö–ß‚éB
+			// Skillæœªå®Ÿè£…ãªã©ã§é–‹å§‹ã§ããªã‹ã£ãŸå ´åˆã¯
+			// RadialMenuã¸æˆ»ã‚‹ã€‚
 			m_PlayerInputMode =
 				PlayerInputMode::RadialMenu;
 		}
@@ -3410,12 +3411,12 @@ void FieldScene::BeginActionSelection(
 	case TargetingMode::Grid:
 	{
 		//=============================================
-		// TargetŒó•â‘¶İŠm”F
+		// Targetå€™è£œå­˜åœ¨ç¢ºèª
 		//=============================================
 		//
-		// ‘I‘ğ‰Â”\Target‚ª1Œ‚à–³‚¢ê‡‚ÍA
-		// TargetSelection‚Ö“ü‚ç‚¸A
-		// RadialMenu‚à•Â‚¶‚Ä’Êíó‘Ô‚Ö–ß‚·B
+		// é¸æŠå¯èƒ½TargetãŒ1ä»¶ã‚‚ç„¡ã„å ´åˆã¯ã€
+		// TargetSelectionã¸å…¥ã‚‰ãšã€
+		// RadialMenuã‚‚é–‰ã˜ã¦é€šå¸¸çŠ¶æ…‹ã¸æˆ»ã™ã€‚
 		//=============================================
 
 		if (!HasSelectableTarget(
@@ -3448,11 +3449,11 @@ void FieldScene::BeginActionSelection(
 
 	case TargetingMode::Direction:
 	{
-		// Direction Skill‚Í
-		// SkillÀ‘•‚ÉEffectPattern‚ğ—˜—p‚µ‚Ä
-		// ‘I‘ğ‰Â”\•ûŒü‚ğ”»’è‚·‚éB
+		// Direction Skillã¯
+		// Skillå®Ÿè£…æ™‚ã«EffectPatternã‚’åˆ©ç”¨ã—ã¦
+		// é¸æŠå¯èƒ½æ–¹å‘ã‚’åˆ¤å®šã™ã‚‹ã€‚
 		//
-		// Œ»’iŠK‚Å‚ÍDirection‘I‘ğ‚Öi‚ß‚éB
+		// ç¾æ®µéšã§ã¯Directioné¸æŠã¸é€²ã‚ã‚‹ã€‚
 		m_PlayerInputMode =
 			PlayerInputMode::TargetSelection;
 
@@ -3466,7 +3467,7 @@ void FieldScene::BeginActionSelection(
 	case TargetingMode::None:
 	default:
 	{
-		// Item“™‚Í‚Ü‚¾–¢À‘•B
+		// Itemç­‰ã¯ã¾ã æœªå®Ÿè£…ã€‚
 		m_PlayerInputMode =
 			PlayerInputMode::RadialMenu;
 
@@ -3479,13 +3480,13 @@ void FieldScene::
 CancelPlayerActionSelection()
 {
 	//=================================================
-	// Radial‘€ìI—¹
+	// Radialæ“ä½œçµ‚äº†
 	//=================================================
 
 	CloseRadialMenu();
 
 	//=================================================
-	// Action‘I‘ğó‘ÔReset
+	// Actioné¸æŠçŠ¶æ…‹Reset
 	//=================================================
 
 	m_PlayerInputMode =
@@ -3501,7 +3502,7 @@ CancelPlayerActionSelection()
 void FieldScene::UpdateTargetSelection()
 {
 	//=================================================
-	// ¶ƒNƒŠƒbƒN‚³‚ê‚½uŠÔ‚Ì‚İˆ—
+	// å·¦ã‚¯ãƒªãƒƒã‚¯ã•ã‚ŒãŸç¬é–“ã®ã¿å‡¦ç†
 	//=================================================
 
 	if (!INPUT_MANAGER.IsMousePressed(
@@ -3677,9 +3678,9 @@ void FieldScene::UpdateTargetSelection()
 	// Self
 	//=================================================
 	//
-	// Self‚ÍBeginActionSelection()“_‚Å
-	// ‘¦Às‚³‚ê‚é‚½‚ßA
-	// ’Êí‚±‚±‚É‚Í—ˆ‚È‚¢B
+	// Selfã¯BeginActionSelection()æ™‚ç‚¹ã§
+	// å³å®Ÿè¡Œã•ã‚Œã‚‹ãŸã‚ã€
+	// é€šå¸¸ã“ã“ã«ã¯æ¥ãªã„ã€‚
 	//=================================================
 
 	case TargetingMode::Self:
@@ -3695,7 +3696,7 @@ void FieldScene::UpdateTargetSelection()
 	}
 
 	//=================================================
-	// ActionŠJn¬Œ÷
+	// Actioné–‹å§‹æˆåŠŸ
 	//=================================================
 
 	if (actionStarted)
@@ -3711,13 +3712,13 @@ void FieldScene::UpdateTargetSelection()
 	}
 
 	//=================================================
-	// ActionŠJn¸”s
+	// Actioné–‹å§‹å¤±æ•—
 	//=================================================
 	//
-	// –³Œø‚ÈTarget‚ğƒNƒŠƒbƒN‚µ‚Ä‚àA
-	// TargetSelection©‘Ì‚ÍI—¹‚µ‚È‚¢B
+	// ç„¡åŠ¹ãªTargetã‚’ã‚¯ãƒªãƒƒã‚¯ã—ã¦ã‚‚ã€
+	// TargetSelectionè‡ªä½“ã¯çµ‚äº†ã—ãªã„ã€‚
 	//
-	// •Ê‚ÌTarget‚ğ‘I‚Ñ’¼‚¹‚é‚æ‚¤‚É‚·‚éB
+	// åˆ¥ã®Targetã‚’é¸ã³ç›´ã›ã‚‹ã‚ˆã†ã«ã™ã‚‹ã€‚
 	//=================================================
 
 	OutputDebugStringA(
@@ -3793,7 +3794,7 @@ bool FieldScene::TryGetMouseGrid(
 	}
 
 	//=================================================
-	// World ¨ Grid
+	// World â†’ Grid
 	//=================================================
 
 	const GridPosition grid =
@@ -3828,8 +3829,8 @@ bool FieldScene::CalculateGridDirection(
 		target.Y -
 		origin.Y;
 
-	// ©•ª©g‚ÌCell‚Å‚Í
-	// •ûŒü‚ğŒˆ’è‚Å‚«‚È‚¢B
+	// è‡ªåˆ†è‡ªèº«ã®Cellã§ã¯
+	// æ–¹å‘ã‚’æ±ºå®šã§ããªã„ã€‚
 	if (dx == 0 &&
 		dy == 0)
 	{
@@ -3837,7 +3838,7 @@ bool FieldScene::CalculateGridDirection(
 	}
 
 	//=================================================
-	// ‘å‚«‚­“®‚¢‚½Axis‚ğ—Dæ
+	// å¤§ããå‹•ã„ãŸAxisã‚’å„ªå…ˆ
 	//=================================================
 	//
 	// Grid:
@@ -3909,9 +3910,9 @@ bool FieldScene::HasSelectableTarget(
 	// Move
 	//=================================================
 	//
-	// Move‚ÍTargetingSystem‚Å‚Í‚È‚­A
-	// CharacterStatus‚ÌˆÚ“®‹——£‚Æ
-	// GridRangeCalculator‚ğg—p‚·‚éB
+	// Moveã¯TargetingSystemã§ã¯ãªãã€
+	// CharacterStatusã®ç§»å‹•è·é›¢ã¨
+	// GridRangeCalculatorã‚’ä½¿ç”¨ã™ã‚‹ã€‚
 	//=================================================
 	if (action == PlayerActionType::Move)
 	{
@@ -3923,7 +3924,7 @@ bool FieldScene::HasSelectableTarget(
 			return false;
 		}
 
-		// c‚èAP‚Æ‹@“®—Í‚©‚çAˆÚ“®æ‚ğ‘I‚×‚éÅ‘å•à”‚ğ‹‚ß‚éB
+		// æ®‹ã‚ŠAPã¨æ©Ÿå‹•åŠ›ã‹ã‚‰ã€ç§»å‹•å…ˆã‚’é¸ã¹ã‚‹æœ€å¤§æ­©æ•°ã‚’æ±‚ã‚ã‚‹ã€‚
 		const int moveStepBudget = moveAction->GetMoveStepBudget();
 		if (moveStepBudget <= 0)
 		{
@@ -3945,8 +3946,8 @@ bool FieldScene::HasSelectableTarget(
 		definition.TargetMode ==
 		TargetingMode::Grid)
 	{
-		// TargetPattern‚ª–³Œø‚È‚ç
-		// TargetSelection‚É‚Í“ü‚ê‚È‚¢B
+		// TargetPatternãŒç„¡åŠ¹ãªã‚‰
+		// TargetSelectionã«ã¯å…¥ã‚Œãªã„ã€‚
 		if (!definition.TargetPattern.
 			IsValid())
 		{
@@ -3969,9 +3970,9 @@ bool FieldScene::HasSelectableTarget(
 	// Self + Effect Pattern
 	//=================================================
 	//
-	// Whirlwind‚È‚ÇASelf’†S”ÍˆÍSkillB
-	// EffectPattern“à‚ÉÀÛ‚ÉEffect‚ğ“K—p‚Å‚«‚é‘ÎÛ‚ª
-	// 1‘ÌˆÈã‘¶İ‚·‚éê‡‚Ì‚İg—p‰Â”\B
+	// Whirlwindãªã©ã€Selfä¸­å¿ƒç¯„å›²Skillã€‚
+	// EffectPatternå†…ã«å®Ÿéš›ã«Effectã‚’é©ç”¨ã§ãã‚‹å¯¾è±¡ãŒ
+	// 1ä½“ä»¥ä¸Šå­˜åœ¨ã™ã‚‹å ´åˆã®ã¿ä½¿ç”¨å¯èƒ½ã€‚
 	//=================================================
 
 	if (definition.TargetMode ==
@@ -4012,8 +4013,8 @@ bool FieldScene::HasSelectableTarget(
 				continue;
 			}
 
-			// Œ»İ‚ÌWarrior Ultimate‚Í
-			// Enemy‚Ì‚İ‘ÎÛB
+			// ç¾åœ¨ã®Warrior Ultimateã¯
+			// Enemyã®ã¿å¯¾è±¡ã€‚
 			if (target->GetTag() ==
 				Tag::Enemy)
 			{
@@ -4028,8 +4029,8 @@ bool FieldScene::HasSelectableTarget(
 	// Direction
 	//=================================================
 	//
-	// Direction‚ÍMouse•ûŒü‚ğŒˆ‚ß‚Ä‚©‚ç”»’è‚·‚é‚½‚ßA
-	// ‚±‚Ì’iŠK‚Å‚Í‹–‰Â‚·‚éB
+	// Directionã¯Mouseæ–¹å‘ã‚’æ±ºã‚ã¦ã‹ã‚‰åˆ¤å®šã™ã‚‹ãŸã‚ã€
+	// ã“ã®æ®µéšã§ã¯è¨±å¯ã™ã‚‹ã€‚
 	//=================================================
 
 	if (definition.TargetMode ==
@@ -4045,8 +4046,8 @@ void FieldScene::
 UpdatePlayerVisibility()
 {
 	//=================================================
-	// ‘O‰ñVisible
-	// «
+	// å‰å›Visible
+	// â†“
 	// Explored
 	//=================================================
 
@@ -4067,7 +4068,7 @@ UpdatePlayerVisibility()
 
 
 	//=================================================
-	// Party‘Sˆõ‚Ì‹ŠE‚ğ‡¬
+	// Partyå…¨å“¡ã®è¦–ç•Œã‚’åˆæˆ
 	//=================================================
 
 	for (GameObject* player :
@@ -4098,7 +4099,7 @@ UpdatePlayerVisibility()
 	}
 
 	//=================================================
-	// GPU Visibility TextureXV
+	// GPU Visibility Textureæ›´æ–°
 	//=================================================
 
 	m_VisibilityTexture.

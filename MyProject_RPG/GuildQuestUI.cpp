@@ -1,4 +1,5 @@
-#include "GuildQuestUI.h"
+ï»¿#include "GuildQuestUI.h"
+#include "QuestDisplayText.h"
 
 #include "GameObject.h"
 #include "GameObjectManager.h"
@@ -18,52 +19,6 @@
 
 namespace
 {
-	/**
-	 * @brief UTF-8•¶š—ñ‚ğUTF-16‚Ö•ÏŠ·‚·‚é
-	 *
-	 * @param text UTF-8•¶š—ñ
-	 * @return UTF-16•¶š—ñ
-	 */
-	std::wstring UTF8ToWide(
-		const std::string& text)
-	{
-		if (text.empty())
-		{
-			return std::wstring();
-		}
-
-		// •K—v‚ÈUTF-16•¶š”‚ğæ“¾‚·‚éB
-		const int size =
-			MultiByteToWideChar(
-				CP_UTF8,
-				0,
-				text.c_str(),
-				static_cast<int>(
-					text.size()),
-				nullptr,
-				0);
-
-		if (size <= 0)
-		{
-			return std::wstring();
-		}
-
-		std::wstring result(
-			static_cast<size_t>(size),
-			L'\0');
-
-		MultiByteToWideChar(
-			CP_UTF8,
-			0,
-			text.c_str(),
-			static_cast<int>(
-				text.size()),
-			result.data(),
-			size);
-
-		return result;
-	}
-
 	const wchar_t* GetQuestStateText(
 		QuestState state)
 	{
@@ -71,23 +26,23 @@ namespace
 		{
 		case QuestState::Inactive:
 
-			return L"Not Accepted";
+			return L"æœªå—æ³¨";
 
 		case QuestState::Active:
 
-			return L"Active";
+			return L"é€²è¡Œä¸­";
 
 		case QuestState::ReadyToReport:
 
-			return L"Ready To Report";
+			return L"å ±å‘Šå¯èƒ½";
 
 		case QuestState::Completed:
 
-			return L"Completed";
+			return L"å ±å‘Šæ¸ˆã¿";
 
 		default:
 
-			return L"Unknown";
+			return L"ä¸æ˜";
 		}
 	}
 }
@@ -343,7 +298,7 @@ GuildQuestUI::CreateText(
 	object->SetName(
 		name);
 
-	// FontRenderer—pTagB
+	// FontRendererç”¨Tagã€‚
 	object->SetTag(
 		Tag::Font);
 
@@ -480,7 +435,7 @@ void GuildQuestUI::Update(
 		if (m_IsAcceptEffectPlaying)
 		{
 			//=============================================
-			// ÀŠÔæ“¾
+			// å®Ÿæ™‚é–“å–å¾—
 			//=============================================
 
 			const auto currentTime =
@@ -492,7 +447,7 @@ void GuildQuestUI::Update(
 				m_AcceptEffectStartTime;
 
 			//=============================================
-			// Stamp‰‰oI—¹
+			// Stampæ¼”å‡ºçµ‚äº†
 			//=============================================
 
 			if (elapsed.count() >=
@@ -608,7 +563,7 @@ void GuildQuestUI::RefreshQuestBoard()
 
 		ConfigureText(
 			entry.NameText,
-			UTF8ToWide(
+			QuestDisplayName(
 				quest->GetName()),
 			x + 25.0f,
 			y + 45.0f,
@@ -645,7 +600,7 @@ void GuildQuestUI::RefreshReception()
 		m_ReceptionEmptyText);
 
 	//=================================================
-	// Questæ“¾
+	// Questå–å¾—
 	//=================================================
 
 	const auto& quests =
@@ -655,7 +610,7 @@ void GuildQuestUI::RefreshReception()
 		0;
 
 	//=================================================
-	// Active / ReadyToReport‚Ì‚İ•\¦
+	// Active / ReadyToReportã®ã¿è¡¨ç¤º
 	//=================================================
 
     // Reportable and active requests stay above the completed history.
@@ -693,7 +648,7 @@ void GuildQuestUI::RefreshReception()
 			continue;
 		}
 
-		// QuestManagerŠ—L‚È‚Ì‚Å”ñŠ—LB
+		// QuestManageræ‰€æœ‰ãªã®ã§éæ‰€æœ‰ã€‚
 		Quest* quest =
 			const_cast<Quest*>(
 				&questRef);
@@ -724,26 +679,26 @@ void GuildQuestUI::RefreshReception()
 			58.0f);
 
 		//=============================================
-		// ˆê——•\¦•¶š—ñ
+		// ä¸€è¦§è¡¨ç¤ºæ–‡å­—åˆ—
 		//=============================================
 
 		std::wstring listText =
-			UTF8ToWide(
+			QuestDisplayName(
 				quest->GetName());
 
 		listText +=
 			L"    ";
 
-		// •ñ‰Â”\Quest‚Íˆê——‚Å‚à•ª‚©‚é‚æ‚¤‚É‚·‚éB
+		// å ±å‘Šå¯èƒ½Questã¯ä¸€è¦§ã§ã‚‚åˆ†ã‹ã‚‹ã‚ˆã†ã«ã™ã‚‹ã€‚
 		if (state ==
 			QuestState::ReadyToReport)
 		{
 			listText +=
-				L"[Ready To Report]";
+				L"ï¼»å ±å‘Šå¯èƒ½ï¼½";
 		}
         else if (state == QuestState::Completed)
         {
-            listText += L"[Completed]";
+            listText += L"ï¼»å ±å‘Šæ¸ˆã¿ï¼½";
         }
 		else
 		{
@@ -780,18 +735,18 @@ void GuildQuestUI::RefreshReception()
 	}
 
 	//=================================================
-	// Quest‚È‚µ
+	// Questãªã—
 	//=================================================
 
 	if (displayIndex == 0)
 	{
-		// ‘I‘ğ’†Quest‚à–³Œø‰»B
+		// é¸æŠä¸­Questã‚‚ç„¡åŠ¹åŒ–ã€‚
 		m_SelectedQuest =
 			nullptr;
 
 		ConfigureText(
 			m_ReceptionEmptyText,
-			L"No active quests.",
+			L"è¡¨ç¤ºã§ãã‚‹ä¾é ¼ãŒã‚ã‚Šã¾ã›ã‚“ã€‚",
 			690.0f,
 			210.0f,
 			400.0f,
@@ -800,7 +755,7 @@ void GuildQuestUI::RefreshReception()
 	}
 
 	//=================================================
-	// SelectedQuest‚ªˆê——‚É‘¶İ‚·‚é‚©Šm”F
+	// SelectedQuestãŒä¸€è¦§ã«å­˜åœ¨ã™ã‚‹ã‹ç¢ºèª
 	//=================================================
 
 	if (m_SelectedQuest)
@@ -823,7 +778,7 @@ void GuildQuestUI::RefreshReception()
 			}
 		}
 
-		// ReportŒã‚È‚Ç‚Åˆê——‚©‚çÁ‚¦‚½ê‡B
+		// Reportå¾Œãªã©ã§ä¸€è¦§ã‹ã‚‰æ¶ˆãˆãŸå ´åˆã€‚
 		if (!found)
 		{
 			m_SelectedQuest =
@@ -832,7 +787,7 @@ void GuildQuestUI::RefreshReception()
 	}
 
 	//=================================================
-	// DetailXV
+	// Detailæ›´æ–°
 	//=================================================
 
 	UpdateDetailText();
@@ -934,14 +889,14 @@ void GuildQuestUI::UpdateDetailText()
 		m_ReportButton);
 
 	//=================================================
-	// –¢‘I‘ğ
+	// æœªé¸æŠ
 	//=================================================
 
 	if (!m_SelectedQuest)
 	{
 		ConfigureText(
 			m_ReceptionDetailName,
-			L"Select a quest.",
+			L"ä¾é ¼ã‚’é¸ã‚“ã§ãã ã•ã„ã€‚",
 			100.0f,
 			180.0f,
 			480.0f,
@@ -957,7 +912,7 @@ void GuildQuestUI::UpdateDetailText()
 
 	ConfigureText(
 		m_ReceptionDetailName,
-		UTF8ToWide(
+		QuestDisplayName(
 			m_SelectedQuest->
 			GetName()),
 		100.0f,
@@ -976,12 +931,12 @@ void GuildQuestUI::UpdateDetailText()
 		QuestState::ReadyToReport)
 	{
 		stateText =
-			L"State : Ready To Report";
+			L"çŠ¶æ…‹ï¼šå ±å‘Šå¯èƒ½";
 	}
 	else
 	{
 		stateText =
-			m_SelectedQuest->IsCompleted() ? L"State : Completed" : L"State : Active";
+			m_SelectedQuest->IsCompleted() ? L"çŠ¶æ…‹ï¼šå ±å‘Šæ¸ˆã¿" : L"çŠ¶æ…‹ï¼šé€²è¡Œä¸­";
 	}
 
 	ConfigureText(
@@ -999,7 +954,7 @@ void GuildQuestUI::UpdateDetailText()
 
 	const std::wstring progressText =
 		std::wstring(
-			L"Progress : ") +
+			L"è¨ä¼æ•°ï¼š") +
 		std::to_wstring(
 			m_SelectedQuest->
 			GetCurrentCount()) +
@@ -1021,7 +976,7 @@ void GuildQuestUI::UpdateDetailText()
 	// Report
 	//=================================================
 
-	// ReadyToReport‚Ì‚İ•ñ‰Â”\B
+	// ReadyToReportã®ã¿å ±å‘Šå¯èƒ½ã€‚
 	if (m_SelectedQuest->GetState() ==
 		QuestState::ReadyToReport)
 	{
@@ -1041,8 +996,8 @@ void GuildQuestUI::UpdateDetailText()
 
 void GuildQuestUI::ShowQuestBoard()
 {
-	// RefreshQuestBoard()‚Å‚·‚Å‚É
-	// g—pEntry‚¾‚¯•\¦‚³‚ê‚Ä‚¢‚é‚½‚ß’Ç‰Áˆ—‚È‚µB
+	// RefreshQuestBoard()ã§ã™ã§ã«
+	// ä½¿ç”¨Entryã ã‘è¡¨ç¤ºã•ã‚Œã¦ã„ã‚‹ãŸã‚è¿½åŠ å‡¦ç†ãªã—ã€‚
 }
 
 //=====================================================
@@ -1051,7 +1006,7 @@ void GuildQuestUI::ShowQuestBoard()
 
 void GuildQuestUI::ShowReception()
 {
-	// RefreshReception()‚Å•\¦Ï‚İB
+	// RefreshReception()ã§è¡¨ç¤ºæ¸ˆã¿ã€‚
 }
 
 //=====================================================
@@ -1070,7 +1025,7 @@ void GuildQuestUI::ShowQuestDetail()
 
 	ConfigureText(
 		m_DetailName,
-		UTF8ToWide(
+		QuestDisplayName(
 			m_SelectedQuest->GetName()),
 		350.0f,
 		150.0f,
@@ -1083,7 +1038,7 @@ void GuildQuestUI::ShowQuestDetail()
 	//=================================================
 
 	const std::wstring stateText =
-		std::wstring(L"State : ") +
+		std::wstring(L"çŠ¶æ…‹ï¼š") +
 		GetQuestStateText(
 			m_SelectedQuest->GetState());
 
@@ -1101,7 +1056,7 @@ void GuildQuestUI::ShowQuestDetail()
 	//=================================================
 
 	const std::wstring progressText =
-		std::wstring(L"Target : ") +
+		std::wstring(L"è¨ä¼æ•°ï¼š") +
 		std::to_wstring(
 			m_SelectedQuest->
 			GetCurrentCount()) +
@@ -1109,7 +1064,7 @@ void GuildQuestUI::ShowQuestDetail()
 		std::to_wstring(
 			m_SelectedQuest->
 			GetRequiredCount()) +
-        L"   Reward: " + std::to_wstring(m_SelectedQuest->GetRewardGold()) + L"G";
+        L"ã€€å ±é…¬ï¼š" + std::to_wstring(m_SelectedQuest->GetRewardGold()) + L"G";
 
 	ConfigureText(
 		m_DetailProgress,
@@ -1120,7 +1075,7 @@ void GuildQuestUI::ShowQuestDetail()
 		50.0f,
 		24.0f);
 
-	// Stamp‚Í–¼‘O‚È‚Ì‚Å‰B‚·B
+	// Stampã¯ç½²åå‰ãªã®ã§éš ã™ã€‚
 	HideObject(
 		m_StampImage);
 }
@@ -1136,7 +1091,7 @@ void GuildQuestUI::StartAcceptEffect()
 		return;
 	}
 
-	// ‘½dŠJn–h~
+	// å¤šé‡é–‹å§‹é˜²æ­¢
 	if (m_IsAcceptEffectPlaying)
 	{
 		return;
@@ -1149,14 +1104,14 @@ void GuildQuestUI::StartAcceptEffect()
 		false;
 
 	//=================================================
-	// ŠJn‚ğ•Û‘¶
+	// é–‹å§‹æ™‚åˆ»ã‚’ä¿å­˜
 	//=================================================
 
 	m_AcceptEffectStartTime =
 		std::chrono::steady_clock::now();
 
 	//=================================================
-	// Stamp•\¦
+	// Stampè¡¨ç¤º
 	//=================================================
 
 	ConfigureImage(
@@ -1509,11 +1464,11 @@ UpdateReceptionEntryVisual(
 		return;
 	}
 
-	// ‚Ü‚¸’Êí‚ÌButton•\Œ»‚ğ“K—pB
+	// ã¾ãšé€šå¸¸ã®Buttonè¡¨ç¾ã‚’é©ç”¨ã€‚
 	UpdateButtonVisual(
 		entry.Button);
 
-	// ‘I‘ğ‚³‚ê‚Ä‚¢‚È‚¢ê‡‚ÍI—¹B
+	// é¸æŠã•ã‚Œã¦ã„ãªã„å ´åˆã¯çµ‚äº†ã€‚
 	if (!entry.QuestData ||
 		entry.QuestData !=
 		m_SelectedQuest)
@@ -1537,14 +1492,14 @@ UpdateReceptionEntryVisual(
 		return;
 	}
 
-	// ”ñ•\¦’†‚È‚çˆ—‚µ‚È‚¢B
+	// éè¡¨ç¤ºä¸­ãªã‚‰å‡¦ç†ã—ãªã„ã€‚
 	if (rect->GetSize().x <= 0.0f ||
 		rect->GetSize().y <= 0.0f)
 	{
 		return;
 	}
 
-	// ‘I‘ğ’†Quest‚ğ­‚µ‰©FŠñ‚è‚É‚·‚éB
+	// é¸æŠä¸­Questã‚’å°‘ã—é»„è‰²å¯„ã‚Šã«ã™ã‚‹ã€‚
 	image->SetColor(
 		Color(
 			1.0f,

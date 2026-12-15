@@ -30,7 +30,7 @@ class TownScene :
 {
 public:
 
-	TownScene() = default;
+	TownScene();
 
 	~TownScene() override;
 
@@ -57,7 +57,13 @@ private:
 	// Update
 	//=================================================
 
+	struct TownDiorama;
+	std::unique_ptr<TownDiorama> m_Diorama;
+
 	void UpdateTownOverview();
+	void UpdateTownTransition(float seconds);
+	void ReturnToOverview();
+	void DrawTownShortcuts();
 
 	void UpdateGuildInterior();
 
