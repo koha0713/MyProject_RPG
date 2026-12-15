@@ -1,8 +1,8 @@
-#pragma once
+ï»¿#pragma once
 
 /**
  * @file SpriteRenderer.h
- * @brief DirectX11‚É‚æ‚éScreen‹óŠÔSprite•`‰æ
+ * @brief DirectX11ã«ã‚ˆã‚‹Screenç©ºé–“Spriteæç”»
  */
 
 #include <d3d11.h>
@@ -11,7 +11,7 @@
 #include "NonCopyable.h"
 
  /**
-  * @brief Screen‹óŠÔ‚Ì2D‰æ‘œ•`‰æ
+  * @brief Screenç©ºé–“ã®2Dç”»åƒæç”»
   */
 class SpriteRenderer :
 	private NonCopyable
@@ -31,12 +31,12 @@ public:
 	//====================
 
 	/**
-	 * @brief UI•`‰æŠJn
+	 * @brief UIæç”»é–‹å§‹
 	 */
 	static void Begin();
 
 	/**
-	 * @brief UI•`‰æI—¹
+	 * @brief UIæç”»çµ‚äº†
 	 */
 	static void End();
 
@@ -45,18 +45,27 @@ public:
 	//====================
 
 	/**
-	 * @brief Texture‚ğScreenÀ•W‚Ö•`‰æ
+	 * @brief Textureã‚’Screenåº§æ¨™ã¸æç”»
 	 *
-	 * @param texture •`‰æTexture
-	 * @param position ¶ãÀ•W
-	 * @param size •`‰æƒTƒCƒY
-	 * @param color æZColor
+	 * @param texture æç”»Texture
+	 * @param position å·¦ä¸Šåº§æ¨™
+	 * @param size æç”»ã‚µã‚¤ã‚º
+	 * @param color ä¹—ç®—Color
 	 */
 	static void Draw(
 		ID3D11ShaderResourceView* texture,
 		const Vector2& position,
 		const Vector2& size,
 		const Color& color);
+
+	// UVã®çŸ©å½¢ã‚’æŒ‡å®šã™ã‚‹ã€‚å¾“æ¥ã®Drawã¯Textureå…¨ä½“ã‚’æç”»ã™ã‚‹ã€‚
+	static void Draw(
+		ID3D11ShaderResourceView* texture,
+		const Vector2& position,
+		const Vector2& size,
+		const Color& color,
+		const Vector2& uvMin,
+		const Vector2& uvMax);
 
 private:
 

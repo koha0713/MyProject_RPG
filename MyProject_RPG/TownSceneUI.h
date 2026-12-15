@@ -1,33 +1,37 @@
-#pragma once
+ï»¿#pragma once
 
 /**
  * @file TownSceneUI.h
- * @brief TownSceneê—pUI‚ğŠÇ—‚·‚é
+ * @brief TownSceneå°‚ç”¨UIã‚’ç®¡ç†ã™ã‚‹
  */
+
+#include <vector>
 
 #include "TownSceneState.h"
 
+class CharacterPortraitComponent;
+enum class PortraitExpression;
 class GameObject;
 class GameObjectManager;
 
 /**
- * @brief TownSceneê—pUIŠÇ—ƒNƒ‰ƒX
+ * @brief TownSceneå°‚ç”¨UIç®¡ç†ã‚¯ãƒ©ã‚¹
  *
  * @details
- * TownScene‚Åg—p‚·‚é
+ * TownSceneã§ä½¿ç”¨ã™ã‚‹
  *
  * - Background
  * - UIButton
  * - Texture
- * - UI”z’u
- * - UI•\¦Ø‘Ö
- * - Button‚ÌHover / Pressed•\Œ»
+ * - UIé…ç½®
+ * - UIè¡¨ç¤ºåˆ‡æ›¿
+ * - Buttonã®Hover / Pressedè¡¨ç¾
  *
- * ‚ğŠÇ—‚·‚éB
+ * ã‚’ç®¡ç†ã™ã‚‹ã€‚
  *
- * {İ‚ğƒNƒŠƒbƒN‚µ‚½Œ‹‰ÊA
- * ‚Ç‚ÌScene / State‚ÖˆÚ“®‚·‚é‚©‚Æ‚¢‚¤
- * Gameplayˆ—‚ÍTownScene‘¤‚ÅŠÇ—‚·‚éB
+ * æ–½è¨­ã‚’ã‚¯ãƒªãƒƒã‚¯ã—ãŸçµæœã€
+ * ã©ã®Scene / Stateã¸ç§»å‹•ã™ã‚‹ã‹ã¨ã„ã†
+ * Gameplayå‡¦ç†ã¯TownSceneå´ã§ç®¡ç†ã™ã‚‹ã€‚
  */
 class TownSceneUI
 {
@@ -41,20 +45,20 @@ public:
 	//=================================================
 
 	/**
-	 * @brief Town—pUI‚ğ¶¬‚·‚é
+	 * @brief Townç”¨UIã‚’ç”Ÿæˆã™ã‚‹
 	 *
 	 * @param manager
-	 * UI GameObject‚ğŠ—L‚·‚éGameObjectManager
+	 * UI GameObjectã‚’æ‰€æœ‰ã™ã‚‹GameObjectManager
 	 */
 	void Initialize(
 		GameObjectManager& manager);
 
 	/**
-	 * @brief UIQÆ‚ğ”jŠü‚·‚é
+	 * @brief UIå‚ç…§ã‚’ç ´æ£„ã™ã‚‹
 	 *
 	 * @note
-	 * GameObject©‘Ì‚ÌŠ—LŒ ‚Í
-	 * GameObjectManager‘¤‚É‚ ‚éB
+	 * GameObjectè‡ªä½“ã®æ‰€æœ‰æ¨©ã¯
+	 * GameObjectManagerå´ã«ã‚ã‚‹ã€‚
 	 */
 	void Finalize();
 
@@ -63,14 +67,17 @@ public:
 	//=================================================
 
 	/**
-	 * @brief w’èState—p‚ÌUI•\¦‚ÖØ‚è‘Ö‚¦‚é
+	 * @brief æŒ‡å®šStateç”¨ã®UIè¡¨ç¤ºã¸åˆ‡ã‚Šæ›¿ãˆã‚‹
 	 */
+	void ApplyPortraitState(TownSceneState state);
+	void SetActivePortraitExpression(PortraitExpression expression);
+
 	void ApplyState(
 		TownSceneState state);
 
 	/**
-	 * @brief Œ»İState‚Å•\¦‚µ‚Ä‚¢‚éButton‚Ì
-	 *        Visual‚ğXV‚·‚é
+	 * @brief ç¾åœ¨Stateã§è¡¨ç¤ºã—ã¦ã„ã‚‹Buttonã®
+	 *        Visualã‚’æ›´æ–°ã™ã‚‹
 	 */
 	void UpdateVisuals(
 		TownSceneState state);
@@ -160,6 +167,14 @@ private:
 	//=================================================
 
 	void CreateBackground();
+	void CreatePortraits();
+
+	struct FacilityPortrait
+	{
+		TownSceneState State;
+		CharacterPortraitComponent* Component;
+	};
+	std::vector<FacilityPortrait> m_Portraits;
 
 	void CreateOverviewUI();
 
@@ -182,7 +197,7 @@ private:
 	void CreateCastleUI();
 
 	/**
-	 * @brief UIButton—pGameObject¶¬
+	 * @brief UIButtonç”¨GameObjectç”Ÿæˆ
 	 */
 	GameObject* CreateButton(
 		const char* name);
@@ -216,13 +231,13 @@ private:
 	//=================================================
 
 	/**
-	 * @brief Background Texture•ÏX
+	 * @brief Background Textureå¤‰æ›´
 	 */
 	void SetBackgroundTexture(
 		const char* texturePath);
 
 	/**
-	 * @brief Button‚ÌTexture / Rectİ’è
+	 * @brief Buttonã®Texture / Rectè¨­å®š
 	 */
 	void ConfigureButton(
 		GameObject* buttonObject,
@@ -233,24 +248,24 @@ private:
 		float height);
 
 	/**
-	 * @brief Button‚ğ”ñ•\¦‚É‚·‚é
+	 * @brief Buttonã‚’éè¡¨ç¤ºã«ã™ã‚‹
 	 */
 	void HideButton(
 		GameObject* buttonObject);
 
 	/**
-	 * @brief ‘SButton‚ğ”ñ•\¦‚É‚·‚é
+	 * @brief å…¨Buttonã‚’éè¡¨ç¤ºã«ã™ã‚‹
 	 */
 	void HideAllButtons();
 
 	/**
-	 * @brief Hover / Pressed•\¦XV
+	 * @brief Hover / Pressedè¡¨ç¤ºæ›´æ–°
 	 */
 	void UpdateButtonVisual(
 		GameObject* buttonObject);
 
 	/**
-	 * @brief Button‚ÌClickó‘Ôæ“¾
+	 * @brief Buttonã®ClickçŠ¶æ…‹å–å¾—
 	 */
 	bool IsButtonClicked(
 		GameObject* buttonObject) const;
@@ -258,9 +273,9 @@ private:
 private:
 
 	/**
-	 * @brief UI GameObjectŠ—LManager
+	 * @brief UI GameObjectæ‰€æœ‰Manager
 	 *
-	 * TownScene‚ªŠ—L‚µ‚Ä‚¢‚é‚½‚ß”ñŠ—LB
+	 * TownSceneãŒæ‰€æœ‰ã—ã¦ã„ã‚‹ãŸã‚éæ‰€æœ‰ã€‚
 	 */
 	GameObjectManager*
 		m_Manager =

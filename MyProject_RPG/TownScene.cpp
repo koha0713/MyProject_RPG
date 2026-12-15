@@ -1,6 +1,7 @@
 ﻿#include "TownScene.h"
 
 #include "TownSceneUI.h"
+#include "CharacterPortraitComponent.h"
 #include "GuildQuestUI.h"
 
 #include "QuestManager.h"
@@ -1212,6 +1213,10 @@ void TownScene::ChangeState(
 		m_UI->ApplyState(
 			state);
 	}
+	else if (m_UI)
+	{
+		m_UI->ApplyPortraitState(state);
+	}
 
 	//=================================================
 	// Guild Quest UI
@@ -1485,6 +1490,7 @@ void TownScene::UpdateReception()
 	{
 		if (ReportSelectedQuest())
 		{
+			m_UI->SetActivePortraitExpression(PortraitExpression::Smile);
 			//=========================================
 			// 報告成功
 			//=========================================
@@ -2001,3 +2007,4 @@ void TownScene::DrawFacilityContent(bool textPass)
 		FontRenderer::DrawText(town.FacilityMessage, 17.0f * scale, FacilityPoint(420, 461),
 			FacilityPoint(460, 42), textColor);
 }
+

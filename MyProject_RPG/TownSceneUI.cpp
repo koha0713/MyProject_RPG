@@ -1,4 +1,4 @@
-/**
+ï»¿/**
  * @file TownSceneUI.cpp
  */
 
@@ -6,6 +6,7 @@
 
 #include "GameObjectManager.h"
 #include "GameObject.h"
+#include "CharacterPortraitComponent.h"
 
 #include "UIRectComponent.h"
 #include "UIImageComponent.h"
@@ -24,6 +25,9 @@ void TownSceneUI::Initialize(
 		&manager;
 
 	CreateBackground();
+
+	// GameObjectManagerã¯ç”Ÿæˆé †ã«æãã€‚èƒŒæ™¯ã®ç›´å¾Œã€ãƒœã‚¿ãƒ³ã®å‰ã«é…ç½®ã™ã‚‹ã€‚
+	CreatePortraits();
 
 	//=================================================
 	// Town
@@ -64,6 +68,7 @@ void TownSceneUI::Initialize(
 
 void TownSceneUI::Finalize()
 {
+	m_Portraits.clear();
 	//=================================================
 	// Background
 	//=================================================
@@ -140,7 +145,7 @@ void TownSceneUI::Finalize()
 	m_QuestDetailBackButton =
 		nullptr;
 
-	// Manager‚Í”ñŠ—LB
+	// Managerã¯éæ‰€æœ‰ã€‚
 	m_Manager =
 		nullptr;
 
@@ -232,6 +237,74 @@ void TownSceneUI::CreateBackground()
 	{
 		image->SetTexture(
 			"Assets/Textures/Town/mati.png");
+	}
+}
+
+//=====================================================
+// Create Facility Portraits
+//=====================================================
+
+void TownSceneUI::CreatePortraits()
+{
+	struct Entry
+	{
+		TownSceneState State;
+		const char* Name;
+		const char* Path;
+		int SpriteCount;
+		Vector2 Pos;
+		Vector2 Size;
+	};
+
+	// å˜ä½“PNGã¯1ã€‚æ¨ªä¸¦ã³ã®å·®åˆ†PNGã¸å·®ã—æ›¿ãˆãŸè¡Œã¯ã‚»ãƒ«æ•°ã‚’æŒ‡å®šã™ã‚‹ã€‚
+	const Entry entries[] = {
+		{ TownSceneState::Reception, "GuildReceptionist",
+		  "Assets/Textures/Town/Portrait/GuildReceptionist.png", 1, Vector2(330.0f,1565.0f),Vector2(1024.0f,1536.0f)},
+		{ TownSceneState::Shop, "MaterialBuyer",
+		  "Assets/Textures/Town/Portrait/MaterialBuyer.png", 1, Vector2(250.0f,1565.0f),Vector2(1024.0f,1536.0f) },
+		{ TownSceneState::Inn, "InnKeeper",
+		  "Assets/Textures/Town/Portrait/InnKeeper.png", 1, Vector2(1110.0f,1565.0f),Vector2(1024.0f,1536.0f) },
+		{ TownSceneState::Tavern, "TavernMaster",
+		  "Assets/Textures/Town/Portrait/TavernMaster.png", 1, Vector2(260.0f,1070.0f),Vector2(682.667f,1024.0f) },
+		{ TownSceneState::Market, "GeneralMerchant",
+		  "Assets/Textures/Town/Portrait/GeneralMerchant.png", 1, Vector2(275.0f,1060.0f),Vector2(682.667f,1024.0f) },
+		{ TownSceneState::Castle, "CastleOfficial",
+		  "Assets/Textures/Town/Portrait/CastleOfficial.png", 1, Vector2(244.0f,1565.0f),Vector2(1024.0f,1536.0f) },
+	};
+
+	for (const auto& entry : entries)
+	{
+		auto* object = m_Manager->Create<GameObject>();
+		object->SetName(entry.Name);
+		object->SetTag(Tag::UI);
+
+		CharacterPortraitDesc desc;
+		desc.TexturePath = entry.Path;
+		desc.SpriteCount = entry.SpriteCount;
+		desc.Position = entry.Pos;
+		desc.Size = entry.Size;
+		desc.Anchor = PortraitAnchor::BottomCenter;
+		desc.Visible = false;
+		desc.ScaleWithViewport = true;
+		m_Portraits.push_back({ entry.State, object->AddComponent<CharacterPortraitComponent>(desc) });
+	}
+}
+
+void TownSceneUI::ApplyPortraitState(TownSceneState state)
+{
+	for (const auto& entry : m_Portraits)
+	{
+		entry.Component->SetVisible(entry.State == state);
+		entry.Component->ResetExpression();
+	}
+}
+
+void TownSceneUI::SetActivePortraitExpression(PortraitExpression expression)
+{
+	for (const auto& entry : m_Portraits)
+	{
+		if (entry.Component->IsVisible())
+			entry.Component->SetExpression(expression);
 	}
 }
 
@@ -430,8 +503,9 @@ GameObject* TownSceneUI::CreateButton(
 void TownSceneUI::ApplyState(
 	TownSceneState state)
 {
-	// ‘OState‚ÌButton‚ğ‘S‚Ä‰B‚·B
+	// å‰Stateã®Buttonã‚’å…¨ã¦éš ã™ã€‚
 	HideAllButtons();
+	ApplyPortraitState(state);
 
 	switch (state)
 	{
@@ -510,72 +584,72 @@ void TownSceneUI::ApplyOverview()
 		"Assets/Textures/Town/mati.png");
 
 	//=================================================
-	// –`Œ¯ÒƒMƒ‹ƒh
+	// å†’é™ºè€…ã‚®ãƒ«ãƒ‰
 	//=================================================
 
 	ConfigureButton(
 		m_GuildButton,
-		"Assets/Textures/Town/UI_ƒMƒ‹ƒhA.png",
+		"Assets/Textures/Town/UI_ã‚®ãƒ«ãƒ‰A.png",
 		110.0f,
 		205.0f,
 		150.0f,
 		130.0f);
 
 	//=================================================
-	// h‰®
+	// å®¿å±‹
 	//=================================================
 
 	ConfigureButton(
 		m_InnButton,
-		"Assets/Textures/Town/UI_h‰®A.png",
+		"Assets/Textures/Town/UI_å®¿å±‹A.png",
 		600.0f,
 		130.0f,
 		130.0f,
 		115.0f);
 
 	//=================================================
-	// ğê
+	// é…’å ´
 	//=================================================
 
 	ConfigureButton(
 		m_TavernButton,
-		"Assets/Textures/Town/UI_ğêA.png",
+		"Assets/Textures/Town/UI_é…’å ´A.png",
 		500.0f,
 		420.0f,
 		140.0f,
 		120.0f);
 
 	//=================================================
-	// sê
+	// å¸‚å ´
 	//=================================================
 
 	ConfigureButton(
 		m_MarketButton,
-		"Assets/Textures/Town/UI_sêA.png",
+		"Assets/Textures/Town/UI_å¸‚å ´A.png",
 		700.0f,
 		395.0f,
 		170.0f,
 		145.0f);
 
 	//=================================================
-	// ’¬‚ÌŠO‚Ö‚Ì–å
+	// ç”ºã®å¤–ã¸ã®é–€
 	//=================================================
 
 	ConfigureButton(
 		m_GateButton,
-		"Assets/Textures/Town/UI_é–åA.png",
+		"Assets/Textures/Town/UI_åŸé–€A.png",
 		180.0f,
 		0.0f,
 		140.0f,
 		150.0f);
 
 	//=================================================
-	// ‰¤é
+	// ç‹åŸ
 	//=================================================
 
 	ConfigureButton(
 		m_CastleButton,
-		"Assets/Textures/Town/UI_‰¤éA.png",
+		"Assets/Textures/Town/UI_ç‹åŸA.png",
 		890.0f,
 		0.0f,
 		180.0f,
@@ -589,7 +663,7 @@ void TownSceneUI::ApplyOverview()
 void TownSceneUI::ApplyGuildInterior()
 {
 	SetBackgroundTexture(
-		"Assets/Textures/Town/GuildBackground.png");
+		"Assets/Textures/Town/BG_Guild.png");
 
 	const float screenHeight =
 		static_cast<float>(
@@ -599,17 +673,17 @@ void TownSceneUI::ApplyGuildInterior()
 	// Reception
 	//=================================================
 	//
-	// Œ»ó‚Í‰¼Texture / ‰¼ˆÊ’uB
-	// GuildBackground‚É‡‚í‚¹‚ÄŒã‚Å’²®‚·‚éB
+	// ç¾çŠ¶ã¯ä»®Texture / ä»®ä½ç½®ã€‚
+	// GuildBackgroundã«åˆã‚ã›ã¦å¾Œã§èª¿æ•´ã™ã‚‹ã€‚
 	//=================================================
 
 	ConfigureButton(
 		m_ReceptionButton,
 		"Assets/Textures/Town/Skelton.png",
-		0.0f,
-		150.0f,
-		410.0f,
-		445.0f);
+		755.0f,
+		115.0f,
+		430.0f,
+		390.0f);
 
 	//=================================================
 	// Shop
@@ -618,8 +692,8 @@ void TownSceneUI::ApplyGuildInterior()
 	ConfigureButton(
 		m_ShopButton,
 		"Assets/Textures/Town/Skelton.png",
-		410.0f,
-		300.0f,
+		500.0f,
+		210.0f,
 		200.0f,
 		250.0f);
 
@@ -630,10 +704,10 @@ void TownSceneUI::ApplyGuildInterior()
 	ConfigureButton(
 		m_QuestBoardButton,
 		"Assets/Textures/Town/Skelton.png",
-		980.0f,
-		140.0f,
-		300.0f,
-		500.0f);
+		190.0f,
+		208.0f,
+		270.0f,
+		266.0f);
 
 	//=================================================
 	// Back
@@ -655,7 +729,7 @@ void TownSceneUI::ApplyGuildInterior()
 void TownSceneUI::ApplyReception()
 {
 	SetBackgroundTexture(
-		"Assets/Textures/Town/ReceptionBackground.png");
+		"Assets/Textures/Town/BG_Guild.png");
 
 	const float screenHeight =
 		static_cast<float>(
@@ -677,7 +751,7 @@ void TownSceneUI::ApplyReception()
 void TownSceneUI::ApplyShop()
 {
 	SetBackgroundTexture(
-		"Assets/Textures/Town/ShopBackground.png");
+		"Assets/Textures/Town/BG_Shop.png");
 
 	const float screenHeight =
 		static_cast<float>(
@@ -759,7 +833,7 @@ void TownSceneUI::ApplyQuestDetail()
 void TownSceneUI::ApplyInn()
 {
 	SetBackgroundTexture(
-		"Assets/Textures/Town/InnBackground.png");
+		"Assets/Textures/Town/BG_Inn.png");
 
 	const float screenHeight =
 		static_cast<float>(
@@ -781,7 +855,7 @@ void TownSceneUI::ApplyInn()
 void TownSceneUI::ApplyTavern()
 {
 	SetBackgroundTexture(
-		"Assets/Textures/Town/TavernBackground.png");
+		"Assets/Textures/Town/BG_Tavern.png");
 
 	const float screenHeight =
 		static_cast<float>(
@@ -803,7 +877,7 @@ void TownSceneUI::ApplyTavern()
 void TownSceneUI::ApplyMarket()
 {
 	SetBackgroundTexture(
-		"Assets/Textures/Town/MarketBackground.png");
+		"Assets/Textures/Town/BG_Market.png");
 
 	const float screenHeight =
 		static_cast<float>(
@@ -825,7 +899,7 @@ void TownSceneUI::ApplyMarket()
 void TownSceneUI::ApplyCastle()
 {
 	SetBackgroundTexture(
-		"Assets/Textures/Town/CastleBackground.png");
+		"Assets/Textures/Town/BG_Castle.png");
 
 	const float screenHeight =
 		static_cast<float>(
@@ -1018,7 +1092,7 @@ void TownSceneUI::ConfigureButton(
 		image->SetTexture(
 			texturePath);
 
-		// StateØ‘Ö’¼Œã‚ÍNormalF‚Ö–ß‚·B
+		// Stateåˆ‡æ›¿ç›´å¾Œã¯Normalè‰²ã¸æˆ»ã™ã€‚
 		image->SetColor(
 			Color(
 				1.0f,
@@ -1049,8 +1123,8 @@ void TownSceneUI::HideButton(
 		return;
 	}
 
-	// Size‚ğ0‚É‚µ‚Ä
-	// Draw / MouseHit‚Ì—¼•û‚ğ–³Œø‰»‚·‚éB
+	// Sizeã‚’0ã«ã—ã¦
+	// Draw / MouseHitã®ä¸¡æ–¹ã‚’ç„¡åŠ¹åŒ–ã™ã‚‹ã€‚
 	rect->SetSize(
 		0.0f,
 		0.0f);
@@ -1161,7 +1235,7 @@ void TownSceneUI::UpdateButtonVisual(
 		return;
 	}
 
-	// ”ñ•\¦Button‚Íˆ—•s—vB
+	// éè¡¨ç¤ºButtonã¯å‡¦ç†ä¸è¦ã€‚
 	if (rect->GetSize().x <= 0.0f ||
 		rect->GetSize().y <= 0.0f)
 	{

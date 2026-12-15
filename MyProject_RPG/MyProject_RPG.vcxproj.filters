@@ -285,6 +285,9 @@
     <ClInclude Include="UIImageComponent.h">
       <Filter>ソース ファイル\Component\UI</Filter>
     </ClInclude>
+    <ClInclude Include="CharacterPortraitComponent.h">
+      <Filter>ソース ファイル\Component\UI</Filter>
+    </ClInclude>
     <ClInclude Include="TitleScene.h">
       <Filter>ソース ファイル\Scene\scenes</Filter>
     </ClInclude>
@@ -579,6 +582,9 @@
       <Filter>ソース ファイル\Renderer</Filter>
     </ClCompile>
     <ClCompile Include="UIImageComponent.cpp">
+      <Filter>ソース ファイル\Component\UI</Filter>
+    </ClCompile>
+    <ClCompile Include="CharacterPortraitComponent.cpp">
       <Filter>ソース ファイル\Component\UI</Filter>
     </ClCompile>
     <ClCompile Include="MeshBuffer.cpp">

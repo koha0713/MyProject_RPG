@@ -1,4 +1,4 @@
-/**
+Ôªø/**
  * @file SpriteRenderer.cpp
  */
 
@@ -13,7 +13,7 @@
 namespace
 {
 	/**
-	 * @brief Spriteï`âÊópí∏ì_
+	 * @brief SpriteÊèèÁîªÁî®È†ÇÁÇπ
 	 */
 	struct SpriteVertex
 	{
@@ -333,11 +333,11 @@ void SpriteRenderer::Begin()
 		return;
 	}
 
-	// UIÇ»ÇÃÇ≈DepthTestïsóv
+	// UI„Å™„ÅÆ„ÅßDepthTest‰∏çË¶Å
 	Renderer::SetDepthEnable(
 		false);
 
-	// PNG AlphaÇégópÇ∑ÇÈ
+	// PNG Alpha„Çí‰ΩøÁî®„Åô„Çã
 	Renderer::SetBlendState(
 		BlendState::Alpha);
 
@@ -359,7 +359,7 @@ void SpriteRenderer::End()
 		return;
 	}
 
-	// í èÌ3Dï`âÊå¸ÇØÇ÷ñﬂÇ∑
+	// ÈÄöÂ∏∏3DÊèèÁîªÂêë„Åë„Å∏Êàª„Åô
 	Renderer::SetDepthEnable(
 		true);
 
@@ -382,6 +382,17 @@ void SpriteRenderer::Draw(
 	const Vector2& position,
 	const Vector2& size,
 	const Color& color)
+{
+	Draw(texture, position, size, color, Vector2(0.0f, 0.0f), Vector2(1.0f, 1.0f));
+}
+
+void SpriteRenderer::Draw(
+	ID3D11ShaderResourceView* texture,
+	const Vector2& position,
+	const Vector2& size,
+	const Color& color,
+	const Vector2& uvMin,
+	const Vector2& uvMax)
 {
 	if (!m_IsDrawing ||
 		!texture)
@@ -419,14 +430,14 @@ void SpriteRenderer::Draw(
 	}
 
 	//=================================================
-	// Screenç¿ïW -> NDC
+	// ScreenÂ∫ßÊ®ô -> NDC
 	//
 	// Screen:
-	// ç∂è„ (0,0)
+	// Â∑¶‰∏ä (0,0)
 	//
 	// NDC:
-	// ç∂è„ (-1,+1)
-	// âEâ∫ (+1,-1)
+	// Â∑¶‰∏ä (-1,+1)
+	// Âè≥‰∏ã (+1,-1)
 	//=================================================
 
 	const float left =
@@ -462,44 +473,44 @@ void SpriteRenderer::Draw(
 		// Triangle 1
 		{
 			Vector3(left, top, 0.0f),
-			Vector2(0.0f, 0.0f),
+			Vector2(uvMin.x, uvMin.y),
 			color
 		},
 
 		{
 			Vector3(right, top, 0.0f),
-			Vector2(1.0f, 0.0f),
+			Vector2(uvMax.x, uvMin.y),
 			color
 		},
 
 		{
 			Vector3(left, bottom, 0.0f),
-			Vector2(0.0f, 1.0f),
+			Vector2(uvMin.x, uvMax.y),
 			color
 		},
 
 		// Triangle 2
 		{
 			Vector3(left, bottom, 0.0f),
-			Vector2(0.0f, 1.0f),
+			Vector2(uvMin.x, uvMax.y),
 			color
 		},
 
 		{
 			Vector3(right, top, 0.0f),
-			Vector2(1.0f, 0.0f),
+			Vector2(uvMax.x, uvMin.y),
 			color
 		},
 
 		{
 			Vector3(right, bottom, 0.0f),
-			Vector2(1.0f, 1.0f),
+			Vector2(uvMax.x, uvMax.y),
 			color
 		}
 	};
 
 	//=================================================
-	// Vertexì]ëó
+	// VertexËª¢ÈÄÅ
 	//=================================================
 
 	D3D11_MAPPED_SUBRESOURCE
