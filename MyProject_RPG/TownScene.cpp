@@ -21,6 +21,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstdio>
 #include <vector>
 #include <d3d11.h>
 #include <wrl/client.h>
@@ -60,7 +61,7 @@ namespace
 	{
 		const wchar_t* Label;
 		TownSceneState State;
-		GridPosition Cell;
+		GridPosition FacingCell; // 到着時の向き。モデルの配置とは独立。
 		bool IsGate;
 		GridPosition Junction;
 		GridPosition Approach;
@@ -77,6 +78,73 @@ namespace
 		{ L"市場", TownSceneState::Market, {18,14}, false, {12,14}, {16,14}, {17,14}, "Assets/Textures/Town/UI_市場A.png" },
 		{ L"王城", TownSceneState::Castle, {7,17}, false, {12,17}, {9,17}, {8,17}, "Assets/Textures/Town/UI_王城A.png" },
 		{ L"城門・出発", TownSceneState::Overview, {12,18}, true, {12,16}, {12,17}, {12,18}, "Assets/Textures/Town/UI_城門A.png" },
+	};
+
+	// 描画するモデルの初期値。Positionはワールド座標、Yaw/Pitchはラジアン。
+	struct TownModelPlacement
+	{
+		const char* Name;
+		const char* Model;
+		Vector3 Position;
+		float Scale;
+		float Yaw;
+		float Pitch;
+		float CameraRadius;
+		const char* Texture = nullptr;
+		const char* SecondTexture = nullptr;
+	};
+
+	const TownModelPlacement TownModels[] = {
+		{ "TownGuild", "Assets/Models/Town/Guild.fbx",
+		  { 30.6f, 3.0f, 25.3f }, 3.000000f, -2.6529f, -1.6f, 2.30f,
+		"Assets/Models/Town/Guild_Tex.png"},
+		{ "TownShop", "Assets/Models/Town/Guild.fbx",
+		  { 18.0f, 3.0f, 24.0f }, 3.0f, 0.40f, -1.6f, 1.95f,
+		"Assets/Models/Town/Guild_Tex.png"},
+		{ "TownTavern", "Assets/Models/Town/Tavern.fbx",
+		  { 16.0f, 3.0f, 14.0f }, 4.0f, 1.25f, -1.6f, 2.05f ,
+		"Assets/Models/Town/Tavern_Tex.png"},
+		{ "TownInn", "Assets/Models/Town/Inn.fbx",
+		  { 32.0f, 3.0f, 16.0f }, 4.0f, 0.30f, -1.6f, 1.95f ,
+		"Assets/Models/Town/Inn_Tex.png"},
+		{ "TownMarket", "Assets/Models/Town/Guild.fbx",
+		  { 36.0f, 3.0f, 28.0f }, 3.0f, 0.45f, -1.6f, 1.70f ,
+		"Assets/Models/Town/Guild_Tex.png"},
+		{ "TownCastle", "Assets/Models/Town/Castle.fbx",
+		  { 14.0f, 3.0f, 34.0f }, 3.0f, 0.10f, -1.6f, 2.60f,
+		"Assets/Models/Town/Castle_Tex.png"},
+		  // 城門・城壁を追加・差し替えするときはここへ行を追加する。
+		  { "TownGateWest", "Assets/Models/field/House_1.fbx",
+			{ 20.0f, 0.0f, 36.0f }, 1.5f, 0.0f, -1.6f, 1.8f },
+		  { "TownGateEast", "Assets/Models/field/House_1.fbx",
+			{ 28.0f, 0.0f, 36.0f }, 1.5f, 0.0f, -1.6f, 1.8f },
+		  { "TownPlazaRock", "Assets/Models/Nature/Rock_1.fbx",
+			{ 16.0f, 0.0f, 20.0f }, 1.35f, 0.0f, -1.6f, 0.0f,
+			"Assets/Models/Nature/Rocks.png" },
+	};
+
+	// 同じFBXを使う並木も、個々の配置はワールド座標で管理する。
+	const Vector3 TownTrees[] = {
+		{ 10.0f, 0.0f, 16.0f },
+		{ 12.0f, 0.0f, 22.0f },
+		{ 16.0f, 0.0f, 28.0f },
+		{ 34.0f, 0.0f, 16.0f },
+		{ 34.0f, 0.0f, 22.0f },
+		{ 38.0f, 0.0f, 24.0f },
+		{ 18.0f, 0.0f, 38.0f },
+		{ 30.0f, 0.0f, 38.0f },
+		{ 34.0f, 0.0f, 42.0f },
+		{ 14.0f, 0.0f, 44.0f },
+		{ 8.0f, 0.0f, 34.0f },
+		{ 10.0f, 0.0f, 42.0f },
+		{ 12.0f, 0.0f, 50.0f },
+		{ 18.0f, 0.0f, 50.0f },
+		{ 22.0f, 0.0f, 52.0f },
+		{ 28.0f, 0.0f, 52.0f },
+		{ 34.0f, 0.0f, 50.0f },
+		{ 40.0f, 0.0f, 46.0f },
+		{ 42.0f, 0.0f, 38.0f },
+		{ 44.0f, 0.0f, 30.0f },
 	};
 
 	constexpr std::size_t TownShortcutCount = sizeof(TownShortcuts) / sizeof(TownShortcuts[0]);
@@ -126,12 +194,12 @@ struct TownScene::TownDiorama
 	std::array<Vector3, 3> PartyPositions{};
 	std::array<bool, 3> Walking{};
 	std::array<std::shared_ptr<Texture>, TownShortcutCount> Icons{};
-	struct CameraObstacle
+	struct PlacedModel
 	{
-		Vector3 Center;
-		float Radius;
+		TownModelPlacement Initial;
+		TransformComponent* Transform;
 	};
-	std::vector<CameraObstacle> CameraObstacles;
+	std::vector<PlacedModel> PlacedModels;
 	std::vector<Vector3> Route;
 	Vector3 TravelDirection{ 0.0f, 0.0f, 1.0f };
 	Vector3 Plaza{};
@@ -275,57 +343,15 @@ struct TownScene::TownDiorama
 			}
 		}
 
-		// 施設用FBXの差し替えはこの表。Cellはショートカットと共通。
-		struct Building
+		for (const auto& model : TownModels)
+			AddPlacedModel(model);
+
+		for (const auto& position : TownTrees)
 		{
-			const char* Name;
-			const char* Model;
-			float Scale;
-			float Yaw;
-			float CameraRadius;
-		};
-		const Building buildings[] = {
-			{ "TownGuild", "Assets/Models/Town/Meshy_AI_Blue_Banner_Guildhall_20261215_texture.fbx", 3.0f, -3.30f, 2.30f },
-			{ "TownShop", "Assets/Models/Town/Meshy_AI_Blue_Banner_Guildhall_20261215_texture.fbx", 3.0f, 0.40f, 1.95f },
-			{ "TownTavern", "Assets/Models/Town/Meshy_AI_The_Hearthstone_Inn_20261215_texture.fbx", 4.0f, 1.25f, 2.05f },
-			{ "TownInn", "Assets/Models/Town/Meshy_AI_Hearthwood_Inn_20261215_texture.fbx", 4.0f, 0.30f, 1.95f },
-			{ "TownMarket", "Assets/Models/Town/Meshy_AI_Azure_Crown_Castle_20261215_texture.fbx", 3.0f, 0.45f, 1.70f },
-			{ "TownCastle", "Assets/Models/Town/Meshy_AI_Blue_Banner_Guildhall_20261215_texture.fbx", 3.0f, 0.10f, 2.60f },
-		};
-		for (std::size_t i = 0; i < sizeof(buildings) / sizeof(buildings[0]); ++i)
-		{
-			const auto& building = buildings[i];
-			const Vector3 center = Grid.GridToWorld(TownShortcuts[i].Cell);
-			const Vector3 center_xyz = Vector3(center.x,3.0f,center.z);
-			if (AddModel(building.Name, building.Model, center_xyz, building.Scale, -1.6f, building.Yaw))
-				CameraObstacles.push_back({ center_xyz, building.CameraRadius });
+			AddPlacedModel({ "TownTree", "Assets/Models/Nature/NormalTree_1.fbx",
+				position, 1.2f, 0.0f, -1.6f, 0.0f,
+				"Assets/Models/Nature/BirchTree_Bark.png", "Assets/Models/Nature/Grass.png" });
 		}
-
-		// 城門の仮モデルは街道を塞がないように両脇へ置く。
-		const int gateRow = TownShortcuts[6].Cell.Y;
-		AddModel("TownGateWest", "Assets/Models/field/House_1.fbx",
-			Grid.GridToWorld({ 10, gateRow }), 1.5f, -1.6f, 0.0f);
-		AddModel("TownGateEast", "Assets/Models/field/House_1.fbx",
-			Grid.GridToWorld({ 14, gateRow }), 1.5f, -1.6f, 0.0f);
-
-		CameraObstacles.push_back({ Grid.GridToWorld({ 10, gateRow }), 1.8f });
-		CameraObstacles.push_back({ Grid.GridToWorld({ 14, gateRow }), 1.8f });
-
-		const GridPosition trees[] = {
-			{ 5, 8 }, { 6, 11 }, { 8, 14 }, { 17, 8 }, { 17, 11 },
-			{ 19, 12 }, { 9, 19 }, { 15, 19 }, { 17, 21 }, { 7, 22 },
-			{ 4, 17 }, { 5, 21 }, { 6, 25 }, { 9, 25 }, { 11, 26 },
-			{ 14, 26 }, { 17, 25 }, { 20, 23 }, { 21, 19 }, { 22, 15 }
-		};
-		for (const auto& cell : trees)
-		{
-			AddModel("TownTree", "Assets/Models/Nature/NormalTree_1.fbx",
-				Grid.GridToWorld(cell), 1.2f, -1.6f, 0.0f,
-				"Assets/Models/Nature/BirchTree_Bark.png", "Assets/Models/Nature/Grass.png");
-		}
-		AddModel("TownPlazaRock", "Assets/Models/Nature/Rock_1.fbx",
-			Grid.GridToWorld({ 8, 10 }), 1.35f, -1.6f, 0.0f,
-			"Assets/Models/Nature/Rocks.png");
 
 		// 現在のFieldと同じWarrior/Ranger/Wizardのモデルを表示する。
 		Party[0] = AddModel("TownWarrior", "Assets/Models/Character/Player/Warrior.fbx",
@@ -364,15 +390,89 @@ struct TownScene::TownDiorama
 			cell.Y >= (std::min)(a.Y, b.Y) && cell.Y <= (std::max)(a.Y, b.Y);
 	}
 
+	void AddPlacedModel(const TownModelPlacement& model)
+	{
+		auto* object = AddModel(model.Name, model.Model, model.Position, model.Scale,
+			model.Pitch, model.Yaw, model.Texture, model.SecondTexture);
+		if (object)
+			PlacedModels.push_back({ model, object->GetComponent<TransformComponent>() });
+	}
+
+#ifdef _DEBUG
+	void DrawModelPlacement()
+	{
+		if (ImGui::Begin("Town Model Placement"))
+		{
+			for (std::size_t i = 0; i < PlacedModels.size(); ++i)
+			{
+				auto& model = PlacedModels[i];
+				auto* transform = model.Transform;
+				ImGui::PushID(static_cast<int>(i));
+				if (ImGui::TreeNode(model.Initial.Name))
+				{
+					const auto position = transform->GetPosition();
+					float xyz[] = { position.x, position.y, position.z };
+					if (ImGui::DragFloat3("Position XYZ", xyz, 0.05f))
+						transform->SetPosition(xyz[0], xyz[1], xyz[2]);
+
+					float scale = transform->GetScale().x;
+					if (ImGui::DragFloat("Scale", &scale, 0.01f, 0.01f, 100.0f))
+						transform->SetScale((std::max)(scale, 0.01f));
+
+					// ImGuiでは度数法、Transformと配置表ではラジアンを使う。
+					auto rotation = transform->GetRotation();
+					float yawDegrees = DirectX::XMConvertToDegrees(rotation.y);
+					if (ImGui::DragFloat("Yaw (deg)", &yawDegrees, 0.5f))
+					{
+						rotation.y = DirectX::XMConvertToRadians(yawDegrees);
+						transform->SetRotation(rotation);
+					}
+
+					if (ImGui::Button("Reset"))
+					{
+						transform->SetPosition(model.Initial.Position);
+						transform->SetScale(model.Initial.Scale);
+						transform->SetRotation(model.Initial.Pitch, model.Initial.Yaw, 0.0f);
+					}
+					ImGui::SameLine();
+					if (ImGui::Button("Copy placement"))
+					{
+						const auto current = transform->GetPosition();
+						char values[192];
+						std::snprintf(values, sizeof(values),
+							"{ %.6ff, %.6ff, %.6ff }, %.6ff, %.6ff",
+							current.x, current.y, current.z, transform->GetScale().x,
+							transform->GetRotation().y);
+						ImGui::SetClipboardText(values);
+					}
+					ImGui::TreePop();
+				}
+				ImGui::PopID();
+			}
+		}
+		ImGui::End();
+	}
+#endif
+
+	float PlacementCameraRadius(const PlacedModel& placement) const
+	{
+		const Vector3 scale = placement.Transform->GetScale();
+		const float horizontalScale = (std::max)(std::abs(scale.x), std::abs(scale.z));
+		return placement.Initial.CameraRadius * horizontalScale / placement.Initial.Scale;
+	}
+
 	// 近クリップ面の余裕を含む簡易円柱。建物FBX差し替え時は半径も調整する。
 	float CameraClearDistance(const Vector3& pivot, float x, float z, float distance) const
 	{
-		for (const auto& obstacle : CameraObstacles)
+		for (const auto& model : PlacedModels)
 		{
-			const float dx = obstacle.Center.x - pivot.x;
-			const float dz = obstacle.Center.z - pivot.z;
+			if (model.Initial.CameraRadius <= 0.0f)
+				continue;
+			const Vector3 center = model.Transform->GetPosition();
+			const float dx = center.x - pivot.x;
+			const float dz = center.z - pivot.z;
 			const float projected = dx * x + dz * z;
-			const float radius = obstacle.Radius + 0.30f;
+			const float radius = PlacementCameraRadius(model) + 0.30f;
 			const float radial = dx * dx + dz * dz - radius * radius;
 			const float discriminant = projected * projected - radial;
 			if (discriminant <= 0.0f)
@@ -394,11 +494,14 @@ struct TownScene::TownDiorama
 
 	bool CameraEyeClear(const Vector3& eye) const
 	{
-		for (const auto& obstacle : CameraObstacles)
+		for (const auto& model : PlacedModels)
 		{
-			const float x = eye.x - obstacle.Center.x;
-			const float z = eye.z - obstacle.Center.z;
-			const float radius = obstacle.Radius + 0.20f;
+			if (model.Initial.CameraRadius <= 0.0f)
+				continue;
+			const Vector3 center = model.Transform->GetPosition();
+			const float x = eye.x - center.x;
+			const float z = eye.z - center.z;
+			const float radius = PlacementCameraRadius(model) + 0.20f;
 			if (x * x + z * z < radius * radius)
 				return false;
 		}
@@ -414,7 +517,7 @@ struct TownScene::TownDiorama
 			!TownShortcuts[CurrentLocation].IsGate)
 		{
 			const auto& facility = TownShortcuts[CurrentLocation];
-			heading = Grid.GridToWorld(facility.Cell) - leader;
+			heading = Grid.GridToWorld(facility.FacingCell) - leader;
 		}
 
 		// 進行方向の斜め後方を優先し、建物に近ければ左右の空いた方向を探す。
@@ -572,7 +675,7 @@ struct TownScene::TownDiorama
 	void FaceEntrance()
 	{
 		const auto& shortcut = TownShortcuts[CurrentLocation];
-		Vector3 direction = Grid.GridToWorld(shortcut.Cell) -
+		Vector3 direction = Grid.GridToWorld(shortcut.FacingCell) -
 			Grid.GridToWorld(shortcut.Entrance);
 		if (shortcut.IsGate)
 			direction = Vector3(0.0f, 0.0f, 1.0f);
@@ -939,6 +1042,10 @@ void TownScene::Draw(
 		{
 			m_GameObjectManager.DrawDebugUI();
 			m_Diorama->Objects.DrawDebugUI();
+#ifdef _DEBUG
+			if (!m_Diorama->Interior)
+				m_Diorama->DrawModelPlacement();
+#endif
 		});
 }
 
@@ -1097,6 +1204,14 @@ void TownScene::ChangeState(
 void TownScene::UpdateTownOverview()
 {
 	auto& town = *m_Diorama;
+#ifdef _DEBUG
+	// 配置ウィンドウ上のマウス操作を施設クリックにも使わない。
+	if (ImGui::GetCurrentContext() && ImGui::GetIO().WantCaptureMouse)
+	{
+		town.Hovered = -1;
+		return;
+	}
+#endif
 	const Vector2 mouse = INPUT_MANAGER.GetMousePosition();
 	int hovered = -1;
 	for (std::size_t i = 0; i < TownShortcutCount; ++i)
@@ -1695,4 +1810,5 @@ void TownScene::UpdateCastle()
 		return;
 	}
 }
+
 
