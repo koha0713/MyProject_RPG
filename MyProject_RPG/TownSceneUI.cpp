@@ -13,6 +13,10 @@
 #include "UIButtonComponent.h"
 
 #include "Window.h"
+#include "SpriteRenderer.h"
+#include "FontRenderer.h"
+
+#include <algorithm>
 
  //=====================================================
  // Initialize
@@ -722,6 +726,94 @@ void TownSceneUI::ApplyGuildInterior()
 		70.0f);
 }
 
+// アイコン位置はクリック判定に使うRectから求める。
+void TownSceneUI::DrawGuildMarkers(ID3D11ShaderResourceView* solid, bool textPass, bool allowHover) const
+{
+	struct Marker
+	{
+		GameObject* Object;
+		const wchar_t* Label;
+		unsigned short Rows[9];
+	};
+	// 掲示板・報告書・硬貨。既存の白テクスチャで小さなアイコンを描く。
+	const Marker markers[] = {
+		{ m_QuestBoardButton, L"クエストボード",
+		  { 0x1FF, 0x101, 0x17D, 0x101, 0x16D, 0x101, 0x1FF, 0x082, 0x082 } },
+		{ m_ReceptionButton, L"報告所",
+		  { 0x07C, 0x04C, 0x044, 0x064, 0x054, 0x14C, 0x0E4, 0x044, 0x07C } },
+		{ m_ShopButton, L"素材買取",
+		  { 0x038, 0x044, 0x082, 0x0BA, 0x0AA, 0x0BA, 0x082, 0x044, 0x038 } },
+	};
+
+	const float screenWidth = static_cast<float>(Window::GetWidth());
+	const float screenHeight = static_cast<float>(Window::GetHeight());
+	const float scale = (std::min)(screenWidth / 1280.0f, screenHeight / 720.0f);
+	if (!solid || scale <= 0.0f)
+		return;
+
+	for (const auto& marker : markers)
+	{
+		const auto* rect = marker.Object->GetComponent<UIRectComponent>();
+		const auto* button = marker.Object->GetComponent<UIButtonComponent>();
+		const auto size = rect->GetSize();
+		if (size.x <= 0.0f || size.y <= 0.0f)
+			continue;
+
+		const auto position = rect->GetPosition();
+		const Vector2 center = position + size * 0.5f;
+		const bool hovered = allowHover && button->IsHovered();
+		const float iconSize = (hovered ? (button->IsPressed() ? 42.0f : 50.0f) : 44.0f) * scale;
+		const float labelWidth = 176.0f * scale;
+		const float labelHeight = 34.0f * scale;
+		const float labelX = (std::max)(0.0f,
+			(std::min)(center.x - labelWidth * 0.5f, screenWidth - labelWidth));
+		const float labelY = (std::max)(0.0f,
+			(std::min)(center.y + 30.0f * scale, screenHeight - labelHeight));
+		const Vector2 labelPosition(labelX, labelY);
+		const Color gold(1.0f, hovered ? 0.89f : 0.78f, hovered ? 0.59f : 0.46f, 1.0f);
+		const Color dark(0.07f, 0.06f, 0.05f, 0.93f);
+
+		if (textPass)
+		{
+			if (hovered)
+				FontRenderer::DrawText(marker.Label, 18.0f * scale,
+					labelPosition + Vector2(12.0f, 5.0f) * scale,
+					Vector2(labelWidth - 16.0f * scale, labelHeight), gold);
+			continue;
+		}
+
+		if (hovered)
+		{
+			// ホバー中だけクリック可能範囲全体を薄く照らす。
+			SpriteRenderer::Draw(solid, position, size, Color(1.0f, 0.76f, 0.32f, 0.13f));
+			SpriteRenderer::Draw(solid, labelPosition, Vector2(labelWidth, labelHeight), dark);
+		}
+
+		const Vector2 iconPosition = center - Vector2(iconSize, iconSize) * 0.5f;
+		SpriteRenderer::Draw(solid, iconPosition, Vector2(iconSize, iconSize), gold);
+		const float border = (hovered ? 2.0f : 1.0f) * scale;
+		SpriteRenderer::Draw(solid, iconPosition + Vector2(border, border),
+			Vector2(iconSize - border * 2.0f, iconSize - border * 2.0f), dark);
+
+		const float pixel = iconSize / 15.0f;
+		const Vector2 glyph = iconPosition + Vector2(pixel, pixel) * 3.0f;
+		for (int row = 0; row < 9; ++row)
+		{
+			// 連続ピクセルをまとめて描く。
+			for (int column = 0; column < 9;)
+			{
+				const int first = column++;
+				if ((marker.Rows[row] & (1u << first)) == 0)
+					continue;
+				while (column < 9 && (marker.Rows[row] & (1u << column)))
+					++column;
+				SpriteRenderer::Draw(solid, glyph + Vector2(first * pixel, row * pixel),
+					Vector2((column - first) * pixel, pixel), gold);
+			}
+		}
+	}
+}
+
 //=====================================================
 // Apply Reception
 //=====================================================
@@ -738,10 +830,10 @@ void TownSceneUI::ApplyReception()
 	ConfigureButton(
 		m_ReceptionBackButton,
 		"Assets/Textures/Town/BackButton.png",
-		40.0f,
-		screenHeight - 110.0f,
-		240.0f,
-		70.0f);
+		992.0f,
+		screenHeight - 90.0f,
+		228.0f,
+		55.0f);
 }
 
 //=====================================================
@@ -773,7 +865,7 @@ void TownSceneUI::ApplyShop()
 void TownSceneUI::ApplyQuestBoard()
 {
 	SetBackgroundTexture(
-		"Assets/Textures/Town/QuestBoardBackground.png");
+		"Assets/Textures/Town/BG_QuestBoard.png");
 
 	const float screenHeight =
 		static_cast<float>(
@@ -1443,3 +1535,4 @@ bool TownSceneUI::IsCastleBackClicked() const
 	return IsButtonClicked(
 		m_CastleBackButton);
 }
+

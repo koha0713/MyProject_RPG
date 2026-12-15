@@ -1923,18 +1923,12 @@ void TownScene::DrawFacilityContent(bool textPass)
 	switch (m_CurrentState)
 	{
 	case TownSceneState::GuildInterior:
-		if (textPass)
-		{
-			const Color gold(1.0f, 0.9f, 0.68f, 1.0f);
-			FontRenderer::DrawText(L"報告", 24.0f, Vector2(115, 190), Vector2(200, 48), gold);
-			FontRenderer::DrawText(L"素材買取", 24.0f, Vector2(435, 335), Vector2(175, 48), gold);
-			FontRenderer::DrawText(L"依頼", 24.0f, Vector2(1040, 185), Vector2(200, 48), gold);
-		}
+		m_UI->DrawGuildMarkers(town.Solid.Get(), textPass, town.Motion == TownDiorama::Phase::Ready);
 		return;
 	case TownSceneState::Reception:
 		if (textPass && town.QuestFeedbackSeconds > 0.0f)
-			FontRenderer::DrawText(town.QuestFeedback, 24.0f, FacilityPoint(445, 582),
-				FacilityPoint(420, 45), Color(1.0f, 0.9f, 0.68f, 1.0f));
+			FontRenderer::DrawText(town.QuestFeedback, 24.0f, Vector2(670.0f, 644.0f),
+				Vector2(304.0f, 44.0f), Color(1.0f, 0.9f, 0.68f, 1.0f));
 		return;
 	case TownSceneState::Shop:
 		title = L"魔物素材買取所";
@@ -2007,4 +2001,5 @@ void TownScene::DrawFacilityContent(bool textPass)
 		FontRenderer::DrawText(town.FacilityMessage, 17.0f * scale, FacilityPoint(420, 461),
 			FacilityPoint(460, 42), textColor);
 }
+
 

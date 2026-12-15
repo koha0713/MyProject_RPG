@@ -11,6 +11,7 @@
 
 class CharacterPortraitComponent;
 enum class PortraitExpression;
+struct ID3D11ShaderResourceView;
 class GameObject;
 class GameObjectManager;
 
@@ -71,6 +72,8 @@ public:
 	 */
 	void ApplyPortraitState(TownSceneState state);
 	void SetActivePortraitExpression(PortraitExpression expression);
+
+	void DrawGuildMarkers(ID3D11ShaderResourceView* solid, bool textPass, bool allowHover) const;
 
 	void ApplyState(
 		TownSceneState state);
@@ -405,3 +408,4 @@ private:
 		m_CastleBackButton =
 		nullptr;
 };
+

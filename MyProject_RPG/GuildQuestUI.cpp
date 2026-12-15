@@ -664,19 +664,20 @@ void GuildQuestUI::RefreshReception()
 		// Layout
 		//=============================================
 
+		// 右半分の上段に最大8件。詳細と操作はその下に配置する。
 		const float y =
 			110.0f +
 			static_cast<float>(
 				displayIndex) *
-			68.0f;
+			38.0f;
 
 		ConfigureButton(
 			entry.Button,
 			"Assets/Textures/Town/QuestPaper.png",
-			650.0f,
+			670.0f,
 			y,
-			500.0f,
-			58.0f);
+			550.0f,
+			34.0f);
 
 		//=============================================
 		// 一覧表示文字列
@@ -725,11 +726,11 @@ void GuildQuestUI::RefreshReception()
 		ConfigureText(
 			entry.NameText,
 			listText,
-			675.0f,
-			y + 10.0f,
-			450.0f,
-			38.0f,
-			20.0f);
+			686.0f,
+			y + 4.0f,
+			518.0f,
+			28.0f,
+			18.0f);
 
 		++displayIndex;
 	}
@@ -897,9 +898,9 @@ void GuildQuestUI::UpdateDetailText()
 		ConfigureText(
 			m_ReceptionDetailName,
 			L"依頼を選んでください。",
-			100.0f,
-			180.0f,
-			480.0f,
+			670.0f,
+			425.0f,
+			550.0f,
 			50.0f,
 			28.0f);
 
@@ -915,11 +916,11 @@ void GuildQuestUI::UpdateDetailText()
 		QuestDisplayName(
 			m_SelectedQuest->
 			GetName()),
-		100.0f,
-		170.0f,
-		480.0f,
-		60.0f,
-		30.0f);
+		670.0f,
+		425.0f,
+		550.0f,
+		45.0f,
+		26.0f);
 
 	//=================================================
 	// State
@@ -942,9 +943,9 @@ void GuildQuestUI::UpdateDetailText()
 	ConfigureText(
 		m_ReceptionDetailState,
 		stateText,
-		100.0f,
-		250.0f,
-		480.0f,
+		670.0f,
+		474.0f,
+		550.0f,
 		45.0f,
 		22.0f);
 
@@ -966,9 +967,9 @@ void GuildQuestUI::UpdateDetailText()
 	ConfigureText(
 		m_ReceptionDetailProgress,
 		progressText + L"　報酬 " + std::to_wstring(m_SelectedQuest->GetRewardGold()) + L" G",
-		100.0f,
-		310.0f,
-		480.0f,
+		670.0f,
+		515.0f,
+		550.0f,
 		45.0f,
 		22.0f);
 
@@ -983,10 +984,10 @@ void GuildQuestUI::UpdateDetailText()
 		ConfigureButton(
 			m_ReportButton,
 			"Assets/Textures/Town/ReportButton.png",
-			170.0f,
-			410.0f,
-			300.0f,
-			80.0f);
+			670.0f,
+			573.0f,
+			228.0f,
+			55.0f);
 	}
 }
 
@@ -1531,4 +1532,5 @@ bool GuildQuestUI::IsClicked(
 
 	return button->IsClicked();
 }
+
 
