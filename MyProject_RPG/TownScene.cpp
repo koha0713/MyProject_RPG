@@ -20,6 +20,8 @@
 
 #include <algorithm>
 #include <array>
+#include <cmath>
+#include <vector>
 #include <d3d11.h>
 #include <wrl/client.h>
 
@@ -39,7 +41,9 @@
 
 namespace
 {
-	constexpr float TownPanSeconds = 0.42f;
+	constexpr float TownWalkSpeed = 5.4f;
+	constexpr float TownPartySpacing = 1.0f;
+	constexpr float TownCameraFollow = 5.0f;
 	constexpr float TownFadeSeconds = 0.16f;
 	constexpr float DepartureFadeSeconds = 0.42f;
 	constexpr int TownWidth = 24;
@@ -58,17 +62,21 @@ namespace
 		TownSceneState State;
 		GridPosition Cell;
 		bool IsGate;
+		GridPosition Junction;
+		GridPosition Approach;
+		GridPosition Entrance;
+		const char* Icon;
 	};
 
 	// 広場から見て、奥の街道に城門、左右に施設を置く。
 	const TownShortcut TownShortcuts[] = {
-		{ L"冒険者ギルド", TownSceneState::GuildInterior, { 15, 12 }, false },
-		{ L"ショップ", TownSceneState::Shop, { 9, 12 }, false },
-		{ L"酒場", TownSceneState::Tavern, { 8, 7 }, false },
-		{ L"宿屋", TownSceneState::Inn, { 16, 8 }, false },
-		{ L"市場", TownSceneState::Market, { 18, 14 }, false },
-		{ L"王城", TownSceneState::Castle, { 7, 17 }, false },
-		{ L"城門・出発", TownSceneState::Overview, { 12, 18 }, true },
+		{ L"冒険者ギルド", TownSceneState::GuildInterior, {15,12}, false, {12,10}, {15,10}, {15,11}, "Assets/Textures/Town/UI_ギルドA.png" },
+		{ L"ショップ", TownSceneState::Shop, {9,12}, false, {12,10}, {9,10}, {9,11}, nullptr },
+		{ L"酒場", TownSceneState::Tavern, {8,7}, false, {12,7}, {10,7}, {9,7}, "Assets/Textures/Town/UI_酒場A.png" },
+		{ L"宿屋", TownSceneState::Inn, {16,8}, false, {12,8}, {14,8}, {15,8}, "Assets/Textures/Town/UI_宿屋A.png" },
+		{ L"市場", TownSceneState::Market, {18,14}, false, {12,14}, {16,14}, {17,14}, "Assets/Textures/Town/UI_市場A.png" },
+		{ L"王城", TownSceneState::Castle, {7,17}, false, {12,17}, {9,17}, {8,17}, "Assets/Textures/Town/UI_王城A.png" },
+		{ L"城門・出発", TownSceneState::Overview, {12,18}, true, {12,16}, {12,17}, {12,18}, "Assets/Textures/Town/UI_城門A.png" },
 	};
 
 	constexpr std::size_t TownShortcutCount = sizeof(TownShortcuts) / sizeof(TownShortcuts[0]);
@@ -90,8 +98,8 @@ namespace
 		const float sx = static_cast<float>(Window::GetWidth()) / 1280.0f;
 		const float sy = static_cast<float>(Window::GetHeight()) / 720.0f;
 		return {
-			Vector2((78.0f + 162.0f * static_cast<float>(index)) * sx, 650.0f * sy),
-			Vector2(152.0f * sx, 43.0f * sy)
+			Vector2((414.0f + 66.0f * static_cast<float>(index)) * sx, 652.0f * sy),
+			Vector2(56.0f * sx, 54.0f * sy)
 		};
 	}
 }
@@ -99,8 +107,8 @@ namespace
 struct TownScene::TownDiorama
 {
 	enum class Phase {
-		Ready, Focus, FadeToInterior, RevealInterior,
-		FadeToTown, Return, Departing
+		Ready, Moving, FadeToInterior, RevealInterior,
+		FadeToTown, RevealTown, WalkingOut, Departing
 	};
 
 	// Objectsは参照先のTerrain/Visibilityより先に破棄される。
@@ -113,14 +121,26 @@ struct TownScene::TownDiorama
 	TerrainRendererComponent* Terrain = nullptr;
 	AudioSourceComponent* SelectSound = nullptr;
 	Microsoft::WRL::ComPtr<ID3D11ShaderResourceView> Solid;
-	TownCameraPreset Overview{};
-	std::array<TownCameraPreset, TownShortcutCount> FacilityPresets{};
 	TownCameraPreset Current{};
-	TownCameraPreset From{};
-	TownCameraPreset To{};
+	std::array<GameObject*, 3> Party{};
+	std::array<Vector3, 3> PartyPositions{};
+	std::array<bool, 3> Walking{};
+	std::array<std::shared_ptr<Texture>, TownShortcutCount> Icons{};
+	struct CameraObstacle
+	{
+		Vector3 Center;
+		float Radius;
+	};
+	std::vector<CameraObstacle> CameraObstacles;
+	std::vector<Vector3> Route;
+	Vector3 TravelDirection{ 0.0f, 0.0f, 1.0f };
+	Vector3 Plaza{};
+	float RouteDistance = 0.0f;
+	float Travel = 0.0f;
 	Phase Motion = Phase::Ready;
-	TownSceneState Destination = TownSceneState::Overview;
-	bool Gate = false;
+	// -1は広場。移動中は実際の現在地と目的地を別々に保持する。
+	int CurrentLocation = -1;
+	int SelectedLocation = -1;
 	bool Interior = false;
 	bool ShopFromGuild = false;
 	int Hovered = -1;
@@ -195,16 +215,13 @@ struct TownScene::TownDiorama
 			return;
 		}
 
-		const Vector3 plaza = Grid.GridToWorld({ 12, 10 });
-		Overview = { plaza + Vector3(0.0f, 21.0f, -22.0f),
-			plaza + Vector3(0.0f, 0.5f, 2.0f) };
-		Current = Overview;
+		Plaza = Grid.GridToWorld({ 12, 10 });
+		PartyPositions = { Plaza, Plaza + Vector3(-0.35f, 0.0f, -1.0f),
+			Plaza + Vector3(0.35f, 0.0f, -2.0f) };
 		for (std::size_t i = 0; i < TownShortcutCount; ++i)
 		{
-			const auto& shortcut = TownShortcuts[i];
-			const Vector3 anchor = Grid.GridToWorld(shortcut.Cell);
-			FacilityPresets[i] = { anchor + Vector3(1.0f, 5.8f, -10.5f),
-				anchor + Vector3(0.0f, shortcut.IsGate ? 1.4f : 2.2f, 0.0f) };
+			if (TownShortcuts[i].Icon)
+				Icons[i] = RESOURCE_MANAGER.LoadTexture(TownShortcuts[i].Icon);
 		}
 
 		for (int z = 0; z < TownDepth; ++z)
@@ -215,7 +232,13 @@ struct TownScene::TownDiorama
 				cell.Position = { x, z };
 				const bool road = x == 11 || x == 12;
 				const bool square = x >= 9 && x <= 15 && z >= 8 && z <= 11;
-				cell.Type = road || square ? TerrainType::Dirt : TerrainType::Grass;
+				bool branch = false;
+				for (const auto& shortcut : TownShortcuts)
+				{
+					branch = branch || OnRoad(cell.Position, shortcut.Junction, shortcut.Approach) ||
+						OnRoad(cell.Position, shortcut.Approach, shortcut.Entrance);
+				}
+				cell.Type = road || square || branch ? TerrainType::Dirt : TerrainType::Grass;
 				cell.VisualSeed = static_cast<std::uint32_t>(z * TownWidth + x + 1);
 				TerrainData.Cells.push_back(cell);
 			}
@@ -259,20 +282,23 @@ struct TownScene::TownDiorama
 			const char* Model;
 			float Scale;
 			float Yaw;
+			float CameraRadius;
 		};
 		const Building buildings[] = {
-			{ "TownGuild", "Assets/Models/field/House_2.fbx", 2.1f, -0.30f },
-			{ "TownShop", "Assets/Models/field/House_1.fbx", 1.65f, 0.40f },
-			{ "TownTavern", "Assets/Models/field/House_2.fbx", 1.75f, -0.35f },
-			{ "TownInn", "Assets/Models/field/House_1.fbx", 1.65f, 0.30f },
-			{ "TownMarket", "Assets/Models/field/House_1.fbx", 1.35f, 0.45f },
-			{ "TownCastle", "Assets/Models/field/House_2.fbx", 2.40f, 0.10f },
+			{ "TownGuild", "Assets/Models/Town/Meshy_AI_Blue_Banner_Guildhall_20261215_texture.fbx", 3.0f, -3.30f, 2.30f },
+			{ "TownShop", "Assets/Models/Town/Meshy_AI_Blue_Banner_Guildhall_20261215_texture.fbx", 3.0f, 0.40f, 1.95f },
+			{ "TownTavern", "Assets/Models/Town/Meshy_AI_The_Hearthstone_Inn_20261215_texture.fbx", 4.0f, 1.25f, 2.05f },
+			{ "TownInn", "Assets/Models/Town/Meshy_AI_Hearthwood_Inn_20261215_texture.fbx", 4.0f, 0.30f, 1.95f },
+			{ "TownMarket", "Assets/Models/Town/Meshy_AI_Azure_Crown_Castle_20261215_texture.fbx", 3.0f, 0.45f, 1.70f },
+			{ "TownCastle", "Assets/Models/Town/Meshy_AI_Blue_Banner_Guildhall_20261215_texture.fbx", 3.0f, 0.10f, 2.60f },
 		};
 		for (std::size_t i = 0; i < sizeof(buildings) / sizeof(buildings[0]); ++i)
 		{
 			const auto& building = buildings[i];
-			AddModel(building.Name, building.Model, Grid.GridToWorld(TownShortcuts[i].Cell),
-				building.Scale, -1.6f, building.Yaw);
+			const Vector3 center = Grid.GridToWorld(TownShortcuts[i].Cell);
+			const Vector3 center_xyz = Vector3(center.x,3.0f,center.z);
+			if (AddModel(building.Name, building.Model, center_xyz, building.Scale, -1.6f, building.Yaw))
+				CameraObstacles.push_back({ center_xyz, building.CameraRadius });
 		}
 
 		// 城門の仮モデルは街道を塞がないように両脇へ置く。
@@ -282,9 +308,14 @@ struct TownScene::TownDiorama
 		AddModel("TownGateEast", "Assets/Models/field/House_1.fbx",
 			Grid.GridToWorld({ 14, gateRow }), 1.5f, -1.6f, 0.0f);
 
+		CameraObstacles.push_back({ Grid.GridToWorld({ 10, gateRow }), 1.8f });
+		CameraObstacles.push_back({ Grid.GridToWorld({ 14, gateRow }), 1.8f });
+
 		const GridPosition trees[] = {
 			{ 5, 8 }, { 6, 11 }, { 8, 14 }, { 17, 8 }, { 17, 11 },
-			{ 19, 12 }, { 9, 19 }, { 15, 19 }, { 17, 21 }, { 7, 22 }
+			{ 19, 12 }, { 9, 19 }, { 15, 19 }, { 17, 21 }, { 7, 22 },
+			{ 4, 17 }, { 5, 21 }, { 6, 25 }, { 9, 25 }, { 11, 26 },
+			{ 14, 26 }, { 17, 25 }, { 20, 23 }, { 21, 19 }, { 22, 15 }
 		};
 		for (const auto& cell : trees)
 		{
@@ -297,22 +328,23 @@ struct TownScene::TownDiorama
 			"Assets/Models/Nature/Rocks.png");
 
 		// 現在のFieldと同じWarrior/Ranger/Wizardのモデルを表示する。
-		auto* warrior = AddModel("TownWarrior", "Assets/Models/Character/Player/Warrior.fbx",
-			plaza + Vector3(-1.5f, 0.0f, 0.0f), 0.01f, 0.0f, 2.6f,
+		Party[0] = AddModel("TownWarrior", "Assets/Models/Character/Player/Warrior.fbx",
+			PartyPositions[0], 0.01f, 0.0f, 0.0f,
 			"Assets/Models/Character/Player/Warrior_Texture.png",
 			"Assets/Models/Character/Player/Warrior_Sword_Texture.png");
-		auto* ranger = AddModel("TownRanger", "Assets/Models/Character/Player/Ranger.fbx",
-			plaza + Vector3(0.0f, 0.0f, -1.0f), 0.01f, 0.0f, 3.3f,
+		Party[1] = AddModel("TownRanger", "Assets/Models/Character/Player/Ranger.fbx",
+			PartyPositions[1], 0.01f, 0.0f, 0.0f,
 			"Assets/Models/Character/Player/Ranger_Texture.png",
 			"Assets/Models/Character/Player/Ranger_Bow_Texture.png");
-		auto* wizard = AddModel("TownWizard", "Assets/Models/Character/Player/Wizard.fbx",
-			plaza + Vector3(1.5f, 0.0f, 0.4f), 0.01f, 0.0f, 3.9f,
+		Party[2] = AddModel("TownWizard", "Assets/Models/Character/Player/Wizard.fbx",
+			PartyPositions[2], 0.01f, 0.0f, 0.0f,
 			"Assets/Models/Character/Player/Wizard_Texture.png");
 
+		UpdateCamera(1.0f);
 		Objects.Initialize();
-		PlayIdle(warrior, AnimationID::IdleWeapon);
-		PlayIdle(ranger, AnimationID::Idle);
-		PlayIdle(wizard, AnimationID::IdleAttacking);
+		PlayIdle(Party[0], AnimationID::IdleWeapon);
+		PlayIdle(Party[1], AnimationID::Idle);
+		PlayIdle(Party[2], AnimationID::IdleAttacking);
 	}
 
 	static void PlayIdle(GameObject* object, AnimationID preferred)
@@ -324,6 +356,234 @@ struct TownScene::TownDiorama
 			animator->PlayAnimation(preferred, true, 0.10f);
 		else if (animator->HasAnimation(AnimationID::Idle))
 			animator->PlayAnimation(AnimationID::Idle, true, 0.10f);
+	}
+
+	static bool OnRoad(const GridPosition& cell, const GridPosition& a, const GridPosition& b)
+	{
+		return cell.X >= (std::min)(a.X, b.X) && cell.X <= (std::max)(a.X, b.X) &&
+			cell.Y >= (std::min)(a.Y, b.Y) && cell.Y <= (std::max)(a.Y, b.Y);
+	}
+
+	// 近クリップ面の余裕を含む簡易円柱。建物FBX差し替え時は半径も調整する。
+	float CameraClearDistance(const Vector3& pivot, float x, float z, float distance) const
+	{
+		for (const auto& obstacle : CameraObstacles)
+		{
+			const float dx = obstacle.Center.x - pivot.x;
+			const float dz = obstacle.Center.z - pivot.z;
+			const float projected = dx * x + dz * z;
+			const float radius = obstacle.Radius + 0.30f;
+			const float radial = dx * dx + dz * dz - radius * radius;
+			const float discriminant = projected * projected - radial;
+			if (discriminant <= 0.0f)
+				continue;
+
+			// 入口の足元が簡易円柱に入る場合、建物から離れる方向は使える。
+			if (radial <= 0.0f)
+			{
+				if (projected > 0.0f)
+					return 0.0f;
+				continue;
+			}
+			const float hit = projected - std::sqrt(discriminant);
+			if (hit >= 0.0f)
+				distance = (std::min)(distance, hit);
+		}
+		return distance;
+	}
+
+	bool CameraEyeClear(const Vector3& eye) const
+	{
+		for (const auto& obstacle : CameraObstacles)
+		{
+			const float x = eye.x - obstacle.Center.x;
+			const float z = eye.z - obstacle.Center.z;
+			const float radius = obstacle.Radius + 0.20f;
+			if (x * x + z * z < radius * radius)
+				return false;
+		}
+		return true;
+	}
+
+	void UpdateCamera(float follow)
+	{
+		const Vector3 leader = PartyPositions.front();
+		const Vector3 pivot = leader + Vector3(0.0f, 1.4f, 0.0f);
+		Vector3 heading = TravelDirection;
+		if (Motion == Phase::Ready && CurrentLocation >= 0 &&
+			!TownShortcuts[CurrentLocation].IsGate)
+		{
+			const auto& facility = TownShortcuts[CurrentLocation];
+			heading = Grid.GridToWorld(facility.Cell) - leader;
+		}
+
+		// 進行方向の斜め後方を優先し、建物に近ければ左右の空いた方向を探す。
+		constexpr float viewDistance = 5.0f;
+		const float preferred = std::atan2(-heading.x, -heading.z) - 0.48f;
+		const float angles[] = { 0.0f, 0.65f, -0.65f, 1.3f, -1.3f, 2.0f, -2.0f, 3.14f };
+		float bestScore = -100.0f;
+		Vector3 desired = pivot + Vector3(0.0f, 2.8f, -0.10f);
+		for (float offset : angles)
+		{
+			const float x = std::sin(preferred + offset);
+			const float z = std::cos(preferred + offset);
+			const float clear = CameraClearDistance(pivot, x, z, viewDistance);
+			if (clear < 1.4f)
+				continue;
+
+			const Vector3 candidate = pivot + Vector3(x * clear, 1.65f, z * clear);
+			if (!CameraEyeClear(candidate))
+				continue;
+			const float score = clear - std::abs(offset) * 0.30f -
+				(candidate - Current.Position).Length() * 0.12f;
+			if (score > bestScore)
+			{
+				bestScore = score;
+				desired = candidate;
+			}
+		}
+
+		Vector3 eye = Current.Position + (desired - Current.Position) * follow;
+		// 補間途中の座標も検査し、建物を横切る場合は距離を詰めて回り込む。
+		const Vector3 horizontal(eye.x - pivot.x, 0.0f, eye.z - pivot.z);
+		const float length = horizontal.Length();
+		if (length > 0.001f)
+		{
+			const float clear = CameraClearDistance(pivot, horizontal.x / length,
+				horizontal.z / length, length);
+			if (clear < 1.4f)
+				eye = desired;
+			else if (clear < length)
+				eye = pivot + horizontal * (clear / length) + Vector3(0.0f, eye.y - pivot.y, 0.0f);
+		}
+
+		Current.Position = CameraEyeClear(eye) ? eye : desired;
+		Current.Target = pivot;
+	}
+
+	void AppendWaypoint(const Vector3& point)
+	{
+		const float length = (point - Route.back()).Length();
+		if (length > 0.001f)
+		{
+			Route.push_back(point);
+			RouteDistance += length;
+		}
+	}
+
+	void StartRoute(bool depart)
+	{
+		Route.clear();
+		Route.push_back(PartyPositions.front());
+		RouteDistance = 0.0f;
+		Travel = 0.0f;
+
+		if (depart)
+		{
+			AppendWaypoint(Grid.GridToWorld({ 12, 20 }));
+			AppendWaypoint(Grid.GridToWorld({ 12, 22 }));
+			Begin(Phase::WalkingOut);
+			return;
+		}
+
+		// 施設から最寄りの分岐へ出て、街道を目的地の分岐まで進む。
+		if (CurrentLocation >= 0)
+		{
+			const auto& origin = TownShortcuts[CurrentLocation];
+			AppendWaypoint(Grid.GridToWorld(origin.Approach));
+			AppendWaypoint(Grid.GridToWorld(origin.Junction));
+		}
+		const auto& destination = TownShortcuts[SelectedLocation];
+		AppendWaypoint(Grid.GridToWorld(destination.Junction));
+		AppendWaypoint(Grid.GridToWorld(destination.Approach));
+		AppendWaypoint(Grid.GridToWorld(destination.Entrance));
+		Begin(Phase::Moving);
+	}
+
+	Vector3 RoutePosition(float distance) const
+	{
+		for (std::size_t i = 1; i < Route.size(); ++i)
+		{
+			const Vector3 segment = Route[i] - Route[i - 1];
+			const float length = segment.Length();
+			if (distance <= length)
+				return Route[i - 1] + segment * (distance / length);
+			distance -= length;
+		}
+		return Route.back();
+	}
+
+	void SetWalking(std::size_t i, bool walk)
+	{
+		if (Walking[i] == walk)
+			return;
+
+		Walking[i] = walk;
+		if (!walk)
+		{
+			PlayIdle(Party[i], i == 0 ? AnimationID::IdleWeapon : AnimationID::Idle);
+			return;
+		}
+
+		auto* animator = Party[i] ? Party[i]->GetComponent<AnimatorComponent>() : nullptr;
+		if (!animator)
+			return;
+		if (animator->HasAnimation(AnimationID::Run))
+			animator->PlayAnimation(AnimationID::Run, true, 0.10f);
+		else if (animator->HasAnimation(AnimationID::Walk))
+			animator->PlayAnimation(AnimationID::Walk, true, 0.10f);
+	}
+
+	bool AdvanceParty(float seconds)
+	{
+		Travel = (std::min)(RouteDistance, Travel + TownWalkSpeed * seconds);
+		bool arrived = Travel >= RouteDistance;
+		for (std::size_t i = 0; i < Party.size(); ++i)
+		{
+			const float delayedDistance = Travel - static_cast<float>(i) * TownPartySpacing;
+			if (delayedDistance <= 0.0f)
+				continue;
+
+			// 同じ経路を距離差で追い、入口前でも間隔を残す。
+			const Vector3 desired = RoutePosition(delayedDistance);
+			const Vector3 displacement = desired - PartyPositions[i];
+			const float distance = displacement.Length();
+			const float step = TownWalkSpeed * seconds * (i == 0 ? 1.0f : 1.20f);
+			auto* transform = Party[i] ? Party[i]->GetComponent<TransformComponent>() : nullptr;
+			if (distance > 0.001f && step > 0.0f)
+			{
+				PartyPositions[i] = distance <= step + 0.001f ? desired :
+					PartyPositions[i] + displacement * (step / distance);
+				if (i == 0)
+					TravelDirection = displacement * (1.0f / distance);
+				if (transform)
+				{
+					transform->SetPosition(PartyPositions[i]);
+					transform->SetRotation(0.0f, std::atan2(displacement.x, displacement.z), 0.0f);
+				}
+			}
+			const bool reached = distance <= step + 0.001f;
+			SetWalking(i, !reached || Travel < RouteDistance);
+			arrived = arrived && reached;
+		}
+		return arrived;
+	}
+
+	void FaceEntrance()
+	{
+		const auto& shortcut = TownShortcuts[CurrentLocation];
+		Vector3 direction = Grid.GridToWorld(shortcut.Cell) -
+			Grid.GridToWorld(shortcut.Entrance);
+		if (shortcut.IsGate)
+			direction = Vector3(0.0f, 0.0f, 1.0f);
+
+		for (std::size_t i = 0; i < Party.size(); ++i)
+		{
+			if (Party[i])
+				Party[i]->GetComponent<TransformComponent>()->SetRotation(
+					0.0f, std::atan2(direction.x, direction.z), 0.0f);
+			SetWalking(i, false);
+		}
 	}
 
 	void DrawWorld()
@@ -492,6 +752,7 @@ void TownScene::Update(
 	const float seconds = (std::min)(static_cast<float>(delta) / 1'000'000.0f, 0.1f);
 	if (town.Motion != TownDiorama::Phase::Ready)
 	{
+		// Field切替の直前にはTownが破棄されるため、この呼び出し後に参照しない。
 		UpdateTownTransition(seconds);
 		return;
 	}
@@ -517,6 +778,7 @@ void TownScene::Update(
 
 	if (!town.Interior)
 	{
+		town.UpdateCamera(1.0f - std::exp(-TownCameraFollow * seconds));
 		UpdateTownOverview();
 		return;
 	}
@@ -641,7 +903,7 @@ void TownScene::Draw(
 			SpriteRenderer::End();
 		}
 		town.DrawWorld();
-		if (ready)
+		if (ready || town.Motion == TownDiorama::Phase::Moving)
 			DrawTownShortcuts();
 	}
 
@@ -676,6 +938,7 @@ void TownScene::Draw(
 	DebugUI::RegisterDebugFunction([this]()
 		{
 			m_GameObjectManager.DrawDebugUI();
+			m_Diorama->Objects.DrawDebugUI();
 		});
 }
 
@@ -853,15 +1116,20 @@ void TownScene::UpdateTownOverview()
 	if (hovered < 0 || !INPUT_MANAGER.IsMousePressed(MouseButton::Left))
 		return;
 
-	const auto& selected = TownShortcuts[hovered];
-	town.From = town.Current;
-	town.To = town.FacilityPresets[hovered];
-	town.Destination = selected.State;
-	town.Gate = selected.IsGate;
-	town.ShopFromGuild = false;
-	town.Hovered = -1;
 	town.SelectSound->PlayOneShot(0.7f);
-	town.Begin(TownDiorama::Phase::Focus);
+	town.SelectedLocation = hovered;
+	town.ShopFromGuild = false;
+
+	// 同じ施設の入口に到着済みの場合だけ、入場または出発する。
+	if (town.CurrentLocation == hovered)
+	{
+		if (TownShortcuts[hovered].IsGate)
+			town.StartRoute(true);
+		else
+			town.Begin(TownDiorama::Phase::FadeToInterior);
+		return;
+	}
+	town.StartRoute(false);
 }
 
 void TownScene::UpdateTownTransition(float seconds)
@@ -879,30 +1147,28 @@ void TownScene::UpdateTownTransition(float seconds)
 	town.Elapsed += seconds;
 	switch (town.Motion)
 	{
-	case Phase::Focus:
-	case Phase::Return:
+	case Phase::Moving:
+	case Phase::WalkingOut:
 	{
-		const float t = TownEase(town.Elapsed / TownPanSeconds);
-		town.Current.Position = town.From.Position +
-			(town.To.Position - town.From.Position) * t;
-		town.Current.Target = town.From.Target +
-			(town.To.Target - town.From.Target) * t;
-		if (town.Motion == Phase::Return)
-			town.Fade = 1.0f - TownEase(town.Elapsed / TownFadeSeconds);
-		if (town.Elapsed >= TownPanSeconds)
+		const bool departing = town.Motion == Phase::WalkingOut;
+		if (town.AdvanceParty(seconds))
 		{
-			if (town.Motion == Phase::Return)
-				town.Begin(Phase::Ready);
-			else
-				town.Begin(town.Gate ? Phase::Departing : Phase::FadeToInterior);
+			if (!departing)
+			{
+				town.CurrentLocation = town.SelectedLocation;
+				town.FaceEntrance();
+			}
+			town.Begin(departing ? Phase::Departing : Phase::Ready);
 		}
+		town.UpdateCamera(1.0f - std::exp(-TownCameraFollow * seconds));
 		break;
 	}
 	case Phase::FadeToInterior:
 		town.Fade = TownEase(town.Elapsed / TownFadeSeconds);
 		if (town.Elapsed >= TownFadeSeconds)
 		{
-			if (town.Destination == TownSceneState::Inn)
+			const auto destination = TownShortcuts[town.CurrentLocation].State;
+			if (destination == TownSceneState::Inn)
 			{
 				// 宿屋の回復と保存は従来どおり、宿屋への入場時にだけ行う。
 				for (auto& [id, player] : SAVE_MANAGER.Data().Players)
@@ -912,12 +1178,13 @@ void TownScene::UpdateTownTransition(float seconds)
 				}
 				SAVE_MANAGER.Save();
 			}
-			ChangeState(town.Destination);
+			ChangeState(destination);
 			town.Interior = true;
 			town.Begin(Phase::RevealInterior);
 		}
 		break;
 	case Phase::RevealInterior:
+	case Phase::RevealTown:
 		town.Fade = 1.0f - TownEase(town.Elapsed / TownFadeSeconds);
 		if (town.Elapsed >= TownFadeSeconds)
 			town.Begin(Phase::Ready);
@@ -928,9 +1195,8 @@ void TownScene::UpdateTownTransition(float seconds)
 		{
 			ChangeState(TownSceneState::Overview);
 			town.Interior = false;
-			town.From = town.Current;
-			town.To = town.Overview;
-			town.Begin(Phase::Return);
+			// 入場時の位置とカメラを保持したまま入口前を再表示する。
+			town.Begin(Phase::RevealTown);
 		}
 		break;
 	case Phase::Departing:
@@ -943,6 +1209,7 @@ void TownScene::UpdateTownTransition(float seconds)
 
 void TownScene::ReturnToOverview()
 {
+	m_Diorama->Hovered = -1;
 	m_Diorama->Begin(TownDiorama::Phase::FadeToTown);
 }
 
@@ -955,12 +1222,17 @@ void TownScene::DrawTownShortcuts()
 		for (std::size_t i = 0; i < TownShortcutCount; ++i)
 		{
 			const auto rect = ShortcutRect(i);
-			const bool hovered = town.Hovered == static_cast<int>(i);
+			const bool hovered = town.Motion == TownDiorama::Phase::Ready &&
+				town.Hovered == static_cast<int>(i);
+			const bool selected = town.SelectedLocation == static_cast<int>(i);
 			SpriteRenderer::Draw(town.Solid.Get(), rect.Position, rect.Size,
-				hovered ? Color(1.0f, 0.83f, 0.46f, 1.0f) :
+				(hovered || selected) ? Color(1.0f, 0.83f, 0.46f, 1.0f) :
 				Color(0.64f, 0.50f, 0.29f, 0.92f));
 			SpriteRenderer::Draw(town.Solid.Get(), rect.Position + Vector2(2.0f, 2.0f),
 				rect.Size - Vector2(4.0f, 4.0f), Color(0.06f, 0.09f, 0.15f, 0.95f));
+			if (town.Icons[i])
+				SpriteRenderer::Draw(town.Icons[i]->GetShaderResourceView(), rect.Position + Vector2(4.0f, 4.0f),
+					rect.Size - Vector2(8.0f, 8.0f), Color(1.0f, 1.0f, 1.0f, 1.0f));
 		}
 		SpriteRenderer::End();
 	}
@@ -968,11 +1240,30 @@ void TownScene::DrawTownShortcuts()
 	FontRenderer::Begin();
 	for (std::size_t i = 0; i < TownShortcutCount; ++i)
 	{
+		if (town.Icons[i])
+			continue;
 		const auto rect = ShortcutRect(i);
-		const float scale = rect.Size.y / 43.0f;
-		FontRenderer::DrawText(TownShortcuts[i].Label, 18.0f * scale,
-			rect.Position + Vector2(8.0f * scale, 9.0f * scale), rect.Size,
+		FontRenderer::DrawText(i == 1 ? L"店" : std::wstring(TownShortcuts[i].Label, 1),
+			22.0f * rect.Size.y / 54.0f, rect.Position + rect.Size * 0.24f, rect.Size,
 			Color(1.0f, 0.91f, 0.68f, 1.0f));
+	}
+
+	const bool moving = town.Motion == TownDiorama::Phase::Moving;
+	const int focus = moving ? town.SelectedLocation :
+		(town.Hovered >= 0 ? town.Hovered : town.CurrentLocation);
+	if (focus >= 0)
+	{
+		const auto rect = ShortcutRect(static_cast<std::size_t>(focus));
+		std::wstring label = TownShortcuts[focus].Label;
+		if (moving)
+			label += L"へ移動中";
+		else if (focus == town.CurrentLocation)
+			label += TownShortcuts[focus].IsGate ? L"  再クリックで出発" : L"  再クリックで入る";
+		else
+			label += L"へ移動";
+		FontRenderer::DrawText(label, 18.0f * rect.Size.y / 54.0f,
+			Vector2(ShortcutRect(0).Position.x, rect.Position.y - rect.Size.y * 0.55f),
+			Vector2(rect.Size.x * 8.0f, rect.Size.y), Color(1.0f, 0.91f, 0.68f, 1.0f));
 	}
 	FontRenderer::End();
 }
@@ -1404,3 +1695,4 @@ void TownScene::UpdateCastle()
 		return;
 	}
 }
+
