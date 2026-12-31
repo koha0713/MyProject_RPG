@@ -69,6 +69,7 @@ public:
 	~FieldScene() override;
 
 	void Initialize() override;
+	void OnActivated() override;
 	SceneLoadTask InitializeInSteps() override;
 	void PreloadAssets(const std::atomic_bool& stop, ScenePreloadProgress& progress) const override;
 
@@ -427,3 +428,4 @@ private:
 
 // Scene登録
 REGISTER_CLASS(FieldScene)
+

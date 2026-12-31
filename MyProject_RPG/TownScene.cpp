@@ -45,20 +45,62 @@
 
 namespace
 {
-	constexpr float TownWalkSpeed = 5.4f;
-	constexpr float TownPartySpacing = 1.0f;
+	constexpr float TownWalkSpeed = 7.8f;
+	constexpr float TownPartySpacing = 2.0f;
 	constexpr float TownCameraFollow = 5.0f;
 	constexpr float TownFadeSeconds = 0.16f;
 	constexpr float DepartureFadeSeconds = 0.42f;
-	constexpr int TownWidth = 24;
-	constexpr int TownDepth = 28;
-	constexpr float TownCellSize = 2.0f;
+	constexpr int TownWidth = 28;
+	constexpr int TownDepth = 32;
+	constexpr float TownCellSize = 3.0f;
 
 	constexpr int InnPrice = 50;
 	constexpr int MaterialPrice = 15;
 	constexpr int PotionBuyPrice = 30;
 	constexpr int PotionSellPrice = 15;
 	constexpr int TownMaxValue = (std::numeric_limits<int>::max)();
+
+	constexpr wchar_t TownBgmPath[] = L"Assets/Sound/BGM/Town_BGM.wav";
+
+	const wchar_t* GetTownBgm(TownSceneState state)
+	{
+		switch (state)
+		{
+		case TownSceneState::Castle:
+			return L"Assets/Sound/BGM/王城_BGM.wav";
+		case TownSceneState::Market:
+			return L"Assets/Sound/BGM/市場_BGM.wav";
+		case TownSceneState::Tavern:
+			return L"Assets/Sound/BGM/酒場_BGM.wav";
+		case TownSceneState::GuildInterior:
+		case TownSceneState::Reception:
+		case TownSceneState::Shop:
+		case TownSceneState::QuestBoard:
+		case TownSceneState::QuestDetail:
+			return L"Assets/Sound/BGM/ギルド_BGM.wav";
+		default:
+			// 専用曲のない宿屋も町の曲を使用する。
+			return TownBgmPath;
+		}
+	}
+
+	void PlayTownBgm(AudioSourceComponent& audio, TownSceneState state)
+	{
+		const std::wstring path = GetTownBgm(state);
+		// 掲示板・報告・買取を行き来しても同じ曲を再開しない。
+		if (audio.GetSoundPath() == path && audio.IsPlaying())
+			return;
+
+		audio.SetSoundPath(path);
+		audio.Play();
+
+		// 配布先で施設曲が欠けている場合は町の曲へ戻す。
+		if (path != TownBgmPath && !audio.IsPlaying())
+		{
+			audio.SetSoundPath(TownBgmPath);
+			audio.Play();
+		}
+	}
 
 	// 施設パネルの入力と描画で、基準解像度から同じ座標を使う。
 	Vector2 FacilityPoint(float x, float y)
@@ -111,54 +153,54 @@ namespace
 
 	const TownModelPlacement TownModels[] = {
 		{ "TownGuild", "Assets/Models/Town/Guild.fbx",
-		  { 30.6f, 3.0f, 25.3f }, 3.000000f, -2.6529f, -1.6f, 2.30f,
+		  { 45.9f, 3.0f, 37.95f }, 3.000000f, -2.6529f, -1.6f, 2.30f,
 		"Assets/Models/Town/Guild_Tex.png"},
 
 		{ "TownTavern", "Assets/Models/Town/Tavern.fbx",
-		  { 13.5f, 3.6f, 13.9f }, 4.0f, 1.25f, -1.6f, 2.05f ,
+		  { 20.25f, 3.6f, 20.85f }, 4.0f, 1.25f, -1.6f, 2.05f ,
 		"Assets/Models/Town/Tavern_Tex.png"},
 		{ "TownInn", "Assets/Models/Town/Inn.fbx",
-		 { 33.25f, 2.55f, 14.75f }, 4.0f, -1.279518f, -1.6f, 1.95f ,
+		 { 49.875f, 2.55f, 22.125f }, 4.0f, -1.279518f, -1.6f, 1.95f ,
 		"Assets/Models/Town/Inn_Tex.png"},
 		{ "TownMarket", "Assets/Models/Town/Market.fbx",
-		  { 36.95f, 3.0f, 28.0f }, 3.0f, -1.504771f, -1.6f, 1.70f ,
+		  { 55.425f, 3.0f, 42.0f }, 3.0f, -1.504771f, -1.6f, 1.70f ,
 		"Assets/Models/Town/Market.png"},
 		{ "TownCastle", "Assets/Models/Town/Castle.fbx",
-		 { 10.0f, 6.6f, 34.0f }, 7.0f, 1.574793f, -1.6f, 2.60f,
+		 { 15.0f, 6.6f, 51.0f }, 7.0f, 1.574793f, -1.6f, 2.60f,
 		"Assets/Models/Town/Castle_Tex.png"},
 		  // 城門・城壁を追加・差し替えするときはここへ行を追加する。
 		  { "TownGateWest", "Assets/Models/Town/TownGate.fbx",
-			{ 22.95f, 4.85f, 27.45f }, 30.0f, 0.0f, -1.6f, 1.8f,
+			{ 36.000000f, 9.050000f, 43.099998f }, 60.000000f, 0.000000f, -1.6f, 1.8f,
 		"Assets/Models/Town/TownGate.png"},
 		 // { "TownGateEast", "Assets/Models/Town/TownGate.fbx",
-			//{ 28.0f, 0.0f, 36.0f }, 1.5f, 0.0f, -1.6f, 1.8f },
+			//{ 42.0f, 0.0f, 54.0f }, 1.5f, 0.0f, -1.6f, 1.8f },
 		  { "TownPlazaRock", "Assets/Models/Nature/Rock_1.fbx",
-			{ 16.0f, 0.0f, 20.0f }, 1.35f, 0.0f, -1.6f, 0.0f,
+			{ 24.0f, 0.0f, 30.0f }, 1.35f, 0.0f, -1.6f, 0.0f,
 			"Assets/Models/Nature/Rocks.png" },
 	};
 
 	// 同じFBXを使う並木も、個々の配置はワールド座標で管理する。
 	const Vector3 TownTrees[] = {
-		{ 10.0f, 0.0f, 16.0f },
-		{ 12.0f, 0.0f, 22.0f },
-		{ 16.0f, 0.0f, 28.0f },
-		{ 34.0f, 0.0f, 16.0f },
-		{ 34.0f, 0.0f, 22.0f },
-		{ 38.0f, 0.0f, 24.0f },
-		{ 18.0f, 0.0f, 38.0f },
-		{ 30.0f, 0.0f, 38.0f },
-		{ 34.0f, 0.0f, 42.0f },
-		{ 14.0f, 0.0f, 44.0f },
-		{ 8.0f, 0.0f, 34.0f },
-		{ 10.0f, 0.0f, 42.0f },
-		{ 12.0f, 0.0f, 50.0f },
-		{ 18.0f, 0.0f, 50.0f },
-		{ 22.0f, 0.0f, 52.0f },
-		{ 28.0f, 0.0f, 52.0f },
-		{ 34.0f, 0.0f, 50.0f },
-		{ 40.0f, 0.0f, 46.0f },
-		{ 42.0f, 0.0f, 38.0f },
-		{ 44.0f, 0.0f, 30.0f },
+		{ 15.0f, 0.0f, 24.0f },
+		{ 18.0f, 0.0f, 33.0f },
+		{ 24.0f, 0.0f, 42.0f },
+		{ 51.0f, 0.0f, 24.0f },
+		{ 51.0f, 0.0f, 33.0f },
+		{ 57.0f, 0.0f, 36.0f },
+		{ 27.0f, 0.0f, 57.0f },
+		{ 45.0f, 0.0f, 57.0f },
+		{ 51.0f, 0.0f, 63.0f },
+		{ 21.0f, 0.0f, 66.0f },
+		{ 12.0f, 0.0f, 51.0f },
+		{ 15.0f, 0.0f, 63.0f },
+		{ 18.0f, 0.0f, 75.0f },
+		{ 27.0f, 0.0f, 75.0f },
+		{ 33.0f, 0.0f, 78.0f },
+		{ 42.0f, 0.0f, 78.0f },
+		{ 51.0f, 0.0f, 75.0f },
+		{ 60.0f, 0.0f, 69.0f },
+		{ 63.0f, 0.0f, 57.0f },
+		{ 66.0f, 0.0f, 45.0f },
 	};
 
 	constexpr std::size_t TownShortcutCount = sizeof(TownShortcuts) / sizeof(TownShortcuts[0]);
@@ -294,8 +336,8 @@ struct TownScene::TownDiorama
 		}
 
 		Plaza = Grid.GridToWorld({ 12, 10 });
-		PartyPositions = { Plaza, Plaza + Vector3(-0.35f, 0.0f, -1.0f),
-			Plaza + Vector3(0.35f, 0.0f, -2.0f) };
+		PartyPositions = { Plaza, Plaza + Vector3(-0.55f, 0.0f, -TownPartySpacing),
+			Plaza + Vector3(0.55f, 0.0f, -2.0f * TownPartySpacing) };
 		for (std::size_t i = 0; i < TownShortcutCount; ++i)
 		{
 			if (TownShortcuts[i].Icon)
@@ -539,20 +581,21 @@ struct TownScene::TownDiorama
 		}
 
 		// 進行方向の斜め後方を優先し、建物に近ければ左右の空いた方向を探す。
-		constexpr float viewDistance = 5.0f;
+		constexpr float viewDistance = 8.2f;
+		constexpr float minimumDistance = 2.5f;
 		const float preferred = std::atan2(-heading.x, -heading.z) - 0.48f;
 		const float angles[] = { 0.0f, 0.65f, -0.65f, 1.3f, -1.3f, 2.0f, -2.0f, 3.14f };
 		float bestScore = -100.0f;
-		Vector3 desired = pivot + Vector3(0.0f, 2.8f, -0.10f);
+		Vector3 desired = pivot + Vector3(0.0f, 5.0f, -0.10f);
 		for (float offset : angles)
 		{
 			const float x = std::sin(preferred + offset);
 			const float z = std::cos(preferred + offset);
 			const float clear = CameraClearDistance(pivot, x, z, viewDistance);
-			if (clear < 1.4f)
+			if (clear < minimumDistance)
 				continue;
 
-			const Vector3 candidate = pivot + Vector3(x * clear, 1.65f, z * clear);
+			const Vector3 candidate = pivot + Vector3(x * clear, 2.8f, z * clear);
 			if (!CameraEyeClear(candidate))
 				continue;
 			const float score = clear - std::abs(offset) * 0.30f -
@@ -572,14 +615,15 @@ struct TownScene::TownDiorama
 		{
 			const float clear = CameraClearDistance(pivot, horizontal.x / length,
 				horizontal.z / length, length);
-			if (clear < 1.4f)
+			if (clear < minimumDistance)
 				eye = desired;
 			else if (clear < length)
 				eye = pivot + horizontal * (clear / length) + Vector3(0.0f, eye.y - pivot.y, 0.0f);
 		}
 
 		Current.Position = CameraEyeClear(eye) ? eye : desired;
-		Current.Target = pivot;
+		// 最後尾も画角に入るように隊列の中央寄りを見る。
+		Current.Target = pivot + (PartyPositions.back() - leader) * 0.35f;
 	}
 
 	void AppendWaypoint(const Vector3& point)
@@ -867,14 +911,12 @@ SceneLoadTask TownScene::InitializeInSteps()
 
 	if (audio)
 	{
-		audio->SetSoundPath(
-			L"Assets/Sound/BGM/Town_BGM.wav");
+		audio->SetSoundPath(TownBgmPath);
 		audio->Set3D(
 			false);
 		audio->SetLoop(
 			true);
-		audio->SetVolume(
-			1.0f);
+		audio->SetVolume(0.8f);
 		audio->SetCategory(
 			SoundCategory::BGM);
 	}
@@ -884,7 +926,10 @@ void TownScene::OnActivated()
 {
 	// ロード画面の暗転後に町のBGMを開始する。
 	if (auto* bgm = m_GameObjectManager.FindByName("TownBGM"))
-		bgm->GetComponent<AudioSourceComponent>()->Play();
+		{
+		if (auto* audio = bgm->GetComponent<AudioSourceComponent>())
+			PlayTownBgm(*audio, m_CurrentState);
+	}
 }
 
 //=====================================================
@@ -1163,96 +1208,10 @@ void TownScene::ChangeState(
 	m_Diorama->MarketStoreOpen = false;
 	m_Diorama->QuestFeedbackSeconds = 0.0f;
 
-	// 場所ごとのBGM
-	switch (state)
+	if (auto* bgm = m_GameObjectManager.FindByName("TownBGM"))
 	{
-	case TownSceneState::Castle:
-	{
-		auto* audio =
-			m_GameObjectManager.
-			FindByName(
-				"TownBGM")->
-			GetComponent<
-			AudioSourceComponent>();
-		audio->SetSoundPath(
-			L"Assets/Sound/BGM/王城_BGM.wav");
-		audio->Play();
-		break;
-	}
-	case TownSceneState::Market:
-	{
-		auto* audio =
-			m_GameObjectManager.
-			FindByName(
-				"TownBGM")->
-			GetComponent<
-			AudioSourceComponent>();
-		audio->SetSoundPath(
-			L"Assets/Sound/BGM/市場_BGM.wav");
-		audio->Play();
-		break;
-	}
-	case TownSceneState::Tavern:
-	{
-		auto* audio =
-			m_GameObjectManager.
-			FindByName(
-				"TownBGM")->
-			GetComponent<
-			AudioSourceComponent>();
-		audio->SetSoundPath(
-			L"Assets/Sound/BGM/酒場_BGM.wav");
-		audio->Play();
-		break;
-	}
-	case TownSceneState::GuildInterior:
-	case TownSceneState::Reception:
-	case TownSceneState::Shop:
-	case TownSceneState::QuestBoard:
-	case TownSceneState::QuestDetail:
-	{
-		auto* audio =
-			m_GameObjectManager.
-			FindByName(
-				"TownBGM")->
-			GetComponent<
-			AudioSourceComponent>();
-		const std::wstring currentPath =
-			audio->GetSoundPath();
-		if (currentPath !=
-			L"Assets/Sound/BGM/ギルド_BGM.wav")
-		{
-			audio->SetSoundPath(
-				L"Assets/Sound/BGM/ギルド_BGM.wav");
-			audio->Play();
-		}
-		break;
-	}
-	case TownSceneState::Inn:
-	{
-		auto* audio =
-			m_GameObjectManager.
-			FindByName(
-				"TownBGM")->
-			GetComponent<
-			AudioSourceComponent>();
-		audio->SetSoundPath(
-			L"Assets/Sound/BGM/宿屋_BGM.wav");
-		audio->Play();
-		break;
-	}
-	default:
-		auto* audio =
-			m_GameObjectManager.
-			FindByName(
-				"TownBGM")->
-			GetComponent<
-			AudioSourceComponent>();
-		audio->SetSoundPath(
-			L"Assets/Sound/BGM/Town_BGM.wav");
-		audio->SetVolume(0.8f);
-		audio->Play();
-		break;
+		if (auto* audio = bgm->GetComponent<AudioSourceComponent>())
+			PlayTownBgm(*audio, state);
 	}
 
 	//=================================================
@@ -2091,6 +2050,7 @@ void TownScene::DrawFacilityContent(bool textPass)
 		FontRenderer::DrawText(town.FacilityMessage, 17.0f * scale, FacilityPoint(420, 461),
 			FacilityPoint(460, 42), textColor);
 }
+
 
 
 

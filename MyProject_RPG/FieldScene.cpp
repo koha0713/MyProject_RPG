@@ -736,6 +736,19 @@ SceneLoadTask FieldScene::InitializeInSteps()
 			"TownScene");
 	}
 
+	// フィールド全体で1つの非3D BGMを管理する。
+	auto* bgmObject = m_gameObjectManager.Create<GameObject>();
+	bgmObject->SetName("FieldBGM");
+	bgmObject->SetTag(Tag::None);
+	if (auto* audio = bgmObject->AddComponent<AudioSourceComponent>())
+	{
+		audio->SetSoundPath(L"Assets/Sound/BGM/Field_BGM.wav");
+		audio->Set3D(false);
+		audio->SetLoop(true);
+		audio->SetVolume(0.8f);
+		audio->SetCategory(SoundCategory::BGM);
+	}
+
 	co_yield 3.0f / 4.0f; // キャラ・カメラ・UIの生成完了
 	m_TurnManager.Initialize();
 	m_gameObjectManager.Initialize();
@@ -747,6 +760,16 @@ SceneLoadTask FieldScene::InitializeInSteps()
             animation->ChangeState(CharacterAnimationState::Dead);
     }
 
+}
+
+void FieldScene::OnActivated()
+{
+	// ロード中は準備だけ行い、Fieldへの切り替え時に再生する。
+	if (auto* bgmObject = m_gameObjectManager.FindByName("FieldBGM"))
+	{
+		if (auto* audio = bgmObject->GetComponent<AudioSourceComponent>())
+			audio->Play();
+	}
 }
 
 void FieldScene::Finalize()
@@ -2089,33 +2112,6 @@ GameObject* FieldScene::CreatePlayer(
 	//=================================================
 	// Audio
 	//=================================================
-
-	auto* audioSource =
-		player->AddComponent<
-		AudioSourceComponent>();
-
-	if (audioSource)
-	{
-		audioSource->SetSoundPath(
-			L"Assets/Sound/BGM.wav");
-
-		audioSource->Set3D(
-			true);
-
-		audioSource->SetLoop(
-			true);
-
-		audioSource->SetVolume(
-			1.0f);
-
-		audioSource->SetCategory(
-			SoundCategory::SE);
-
-		audioSource->SetDistanceScaler(
-			20.0f);
-
-		//audioSource->Play();
-	}
 
 	auto* sound =
 		player->AddComponent<CharaSoundComponent>();
@@ -4277,6 +4273,7 @@ UpdatePlayerVisibility()
 			GetDeviceContext(),
 			m_VisibilityMap);
 }
+
 
 
 
