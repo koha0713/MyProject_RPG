@@ -73,6 +73,22 @@
 
 namespace
 {
+	constexpr int PotionAP = 1;
+	constexpr int PotionRecoveryHP = 30;
+
+	const wchar_t* PotionUnavailable(const CharacterStatusComponent* status, int count)
+	{
+		if (!status || status->IsDead())
+			return L"戦闘不能のキャラには使えません";
+		if (count <= 0)
+			return L"回復薬がありません";
+		if (status->GetHP() >= status->GetMaxHP())
+			return L"HPは満タンです";
+		if (!status->CanConsumeAP(PotionAP))
+			return L"APが足りません";
+		return nullptr;
+	}
+
 	enum class EnemyModelType
 	{
 		GroundMonster,
@@ -1523,6 +1539,24 @@ void FieldScene::Draw(uint64_t delta)
 
 	FontRenderer::Begin();
 	m_gameObjectManager.DrawFont();
+	const bool potionHighlighted = m_PlayerInputMode == PlayerInputMode::RadialMenu &&
+		m_HasRadialAction && m_RadialAction == PlayerActionType::Item;
+	const bool potionSelected = m_PlayerInputMode == PlayerInputMode::TargetSelection &&
+		m_SelectedAction == PlayerActionType::Item;
+	if (m_SelectedPlayer && !m_SelectedPlayer->IsDestroy() && (potionHighlighted || potionSelected))
+	{
+		const int count = SAVE_MANAGER.Data().Potions;
+		const auto* reason = PotionUnavailable(
+			m_SelectedPlayer->GetComponent<CharacterStatusComponent>(), count);
+		const std::wstring message = L"回復薬 ×" + std::to_wstring(count) +
+			L"  /  " + std::to_wstring(PotionAP) + L" AP  /  HP +" + std::to_wstring(PotionRecoveryHP) +
+			(reason ? std::wstring(L"　") + reason : (potionSelected ? L"　自キャラのマスをクリック" : L""));
+		FontRenderer::DrawText(message, 19.0f,
+			Vector2(static_cast<float>(Window::GetWidth()) * 0.34f, 40.0f),
+			Vector2(static_cast<float>(Window::GetWidth()) * 0.64f, 36.0f),
+			Color(1.0f, 0.92f, 0.75f, 1.0f));
+	}
+
     float questY = 32.0f;
     for (const auto& quest : QUEST_MANAGER.GetQuests())
     {
@@ -2922,6 +2956,15 @@ void FieldScene::RefreshPlayerHUD()
 				}
 			}
 		}
+		else if (action == PlayerActionType::Item)
+		{
+			if (!PotionUnavailable(m_SelectedPlayer->GetComponent<CharacterStatusComponent>(),
+				SAVE_MANAGER.Data().Potions))
+			{
+				previewAP = PotionAP;
+				previewType = APPreviewType::RadialAction;
+			}
+		}
 		else if (const auto* playerAction =
 			m_SelectedPlayer->GetComponent<PlayerActionComponent>())
 		{
@@ -3407,6 +3450,23 @@ void FieldScene::BeginActionSelection(
 		return;
 	}
 
+	if (action == PlayerActionType::Item)
+	{
+		// Itemのスロットは回復薬。ラジアルを離しただけでは消費しない。
+		if (!m_TurnManager.IsPlayerTurn() || m_SelectedPlayer->IsDestroy() ||
+			!controller->IsActionFinished() ||
+			PotionUnavailable(m_SelectedPlayer->GetComponent<CharacterStatusComponent>(),
+				SAVE_MANAGER.Data().Potions))
+		{
+			SceneSound::Play(SceneSound::Rejected);
+			CancelPlayerActionSelection();
+			return;
+		}
+		m_SelectedAction = action;
+		m_PlayerInputMode = PlayerInputMode::TargetSelection;
+		return;
+	}
+
 	//=================================================
 	// Action使用可能確認
 	//=================================================
@@ -3630,6 +3690,30 @@ void FieldScene::UpdateTargetSelection()
 	{
 		CancelPlayerActionSelection();
 
+		return;
+	}
+
+	if (m_SelectedAction == PlayerActionType::Item)
+	{
+		auto* status = m_SelectedPlayer->GetComponent<CharacterStatusComponent>();
+		auto& count = SAVE_MANAGER.Data().Potions;
+		GridPosition clicked{};
+		if (!controller->IsActionFinished() ||
+			!TryGetMouseGrid(clicked) || clicked != playerGrid->GetGridPosition())
+			return;
+
+		if (PotionUnavailable(status, count) || !status->ConsumeAP(PotionAP))
+		{
+			SceneSound::Play(SceneSound::Rejected);
+			CancelPlayerActionSelection();
+			return;
+		}
+
+		// 使用条件がすべて揃ってから実在庫を消費する。上限までの差分で回復する。
+		--count;
+		status->RecoverHP((std::min)(PotionRecoveryHP, status->GetMaxHP() - status->GetHP()));
+		SOUND_MANAGER.Play2D(L"Assets/Sound/SE/Battle/回復魔法1.wav", false, 0.65f);
+		CancelPlayerActionSelection();
 		return;
 	}
 
@@ -4193,6 +4277,7 @@ UpdatePlayerVisibility()
 			GetDeviceContext(),
 			m_VisibilityMap);
 }
+
 
 
 

@@ -1,6 +1,7 @@
 ﻿#include "TitleScene.h"
 #include "SceneSound.h"
 #include "SaveManager.h"
+#include "InputManager.h"
 #include "QuestManager.h"
 
 #include <algorithm>
@@ -956,21 +957,21 @@ void TitleScene::Update(uint64_t delta)
         return;
     }
 
+    if (m_SaveSlotMode != SaveSlotMode::Closed)
+    {
+        UpdateSaveSlots();
+        return;
+    }
+
     if (GetButton(m_StartButton)->IsClicked())
     {
-        SAVE_MANAGER.NewGame();
-        QUEST_MANAGER.Initialize();
-        QUEST_MANAGER.EnsureOffers();
-        BeginTransition(TitleSceneState::Starting);
+        OpenSaveSlots(SaveSlotMode::NewGame);
         return;
     }
 
     if (GetButton(m_ContinueButton)->IsClicked())
     {
-        // Keep the title interactive when the on-disk save is invalid.
-        m_LoadFailed = !SAVE_MANAGER.Load();
-        if (!m_LoadFailed)
-            BeginTransition(TitleSceneState::Starting);
+        OpenSaveSlots(SaveSlotMode::Continue);
         return;
     }
 
@@ -1001,6 +1002,138 @@ void TitleScene::Update(uint64_t delta)
         if (hovered)
             SceneSound::Play(SceneSound::TitleHover, 0.16f);
     }
+}
+
+void TitleScene::OpenSaveSlots(SaveSlotMode mode)
+{
+    m_SaveSlotMode = mode;
+    m_OverwriteSlot = 0;
+    m_LoadFailed = false;
+    for (int slot = 1; slot <= SaveManager::SlotCount; ++slot)
+        m_SaveSlots[slot - 1] = SAVE_MANAGER.InspectSlot(slot);
+    SceneSound::Play(SceneSound::TitleConfirm, 0.45f);
+}
+
+void TitleScene::UpdateSaveSlots()
+{
+    const auto layout = GetMenuLayout();
+    const auto mouse = INPUT_MANAGER.GetMousePosition();
+    const auto hit = [&](float y, float height)
+    {
+        const auto leftTop = layout.Point(382.0f, y);
+        const auto rightBottom = layout.Point(898.0f, y + height);
+        return mouse.x >= leftTop.x && mouse.x < rightBottom.x &&
+            mouse.y >= leftTop.y && mouse.y < rightBottom.y;
+    };
+    const bool clicked = INPUT_MANAGER.IsMousePressed(MouseButton::Left);
+    if (INPUT_MANAGER.IsKeyPressed(KeyCode::Escape) ||
+        INPUT_MANAGER.IsMousePressed(MouseButton::Right) || (clicked && hit(562.0f, 44.0f)))
+    {
+        m_OverwriteSlot = 0;
+        m_SaveSlotMode = SaveSlotMode::Closed;
+        m_LoadFailed = false;
+        return;
+    }
+    if (!clicked)
+        return;
+
+    int slot = 0;
+    for (int index = 0; index < SaveManager::SlotCount; ++index)
+    {
+        if (hit(248.0f + 70.0f * index, 58.0f))
+        {
+            slot = index + 1;
+            break;
+        }
+    }
+
+    const bool confirmed = m_OverwriteSlot != 0 && hit(490.0f, 54.0f);
+    if (confirmed)
+        slot = m_OverwriteSlot;
+    if (slot == 0)
+        return;
+
+    if (m_SaveSlotMode == SaveSlotMode::Continue)
+    {
+        if (!m_SaveSlots[slot - 1].Readable)
+            return;
+        m_LoadFailed = !SAVE_MANAGER.Load(slot);
+    }
+    else
+    {
+        if (m_SaveSlots[slot - 1].Occupied && !confirmed)
+        {
+            m_OverwriteSlot = slot;
+            m_LoadFailed = false;
+            return;
+        }
+        m_LoadFailed = !SAVE_MANAGER.NewGame(slot);
+        if (!m_LoadFailed)
+        {
+            QUEST_MANAGER.Initialize();
+            QUEST_MANAGER.EnsureOffers();
+        }
+    }
+
+    if (m_LoadFailed)
+        return;
+
+    m_SaveSlotMode = SaveSlotMode::Closed;
+    BeginTransition(TitleSceneState::Starting);
+}
+
+void TitleScene::DrawSaveSlots()
+{
+    const auto layout = GetMenuLayout();
+    const auto mouse = INPUT_MANAGER.GetMousePosition();
+    const auto rect = [&](float x, float y, float w, float h, const Color& color)
+    {
+        SpriteRenderer::Draw(m_SolidTexture.Get(), layout.Point(x, y), layout.Point(w, h), color);
+    };
+    const auto button = [&](float y, float h, bool enabled)
+    {
+        const auto start = layout.Point(382.0f, y);
+        const auto end = layout.Point(898.0f, y + h);
+        const bool hovered = enabled && mouse.x >= start.x && mouse.x < end.x &&
+            mouse.y >= start.y && mouse.y < end.y;
+        rect(382.0f, y, 516.0f, h, hovered ? Color(0.38f, 0.29f, 0.18f, 1.0f) :
+            Color(0.18f, 0.15f, 0.12f, 0.96f));
+    };
+
+    SpriteRenderer::Begin();
+    rect(0, 0, 1280, 720, Color(0.02f, 0.02f, 0.02f, 0.55f));
+    rect(350, 155, 580, 480, Color(0.09f, 0.08f, 0.07f, 0.98f));
+    for (int i = 0; i < SaveManager::SlotCount; ++i)
+        button(248.0f + i * 70.0f, 58.0f, m_SaveSlotMode == SaveSlotMode::NewGame || m_SaveSlots[i].Readable);
+    if (m_OverwriteSlot != 0)
+        button(490.0f, 54.0f, true);
+    button(562.0f, 44.0f, true);
+    SpriteRenderer::End();
+
+    FontRenderer::Begin();
+    const auto label = [&](const std::wstring& text, float x, float y, float size, bool enabled = true)
+    {
+        FontRenderer::DrawText(text, layout.Font(size), layout.Point(x, y), layout.Point(500, 42),
+            enabled ? Color(1.0f, 0.92f, 0.74f, 1.0f) : Color(0.61f, 0.56f, 0.48f, 1.0f));
+    };
+    const bool continuing = m_SaveSlotMode == SaveSlotMode::Continue;
+    label(continuing ? L"つづきから" : L"はじめから", 402, 185, 29);
+    for (int i = 0; i < SaveManager::SlotCount; ++i)
+    {
+        const auto& slot = m_SaveSlots[i];
+        const auto summary = slot.Readable ?
+            L"第" + std::to_wstring(slot.Day) + L"日　" + std::to_wstring(slot.Gold) + L" G" :
+            std::wstring(slot.Occupied ? L"読み込めないデータ" : L"空き");
+        label(L"セーブ " + std::to_wstring(i + 1) + L"　" + summary, 404,
+            261.0f + i * 70.0f, 22, !continuing || slot.Readable);
+    }
+    if (m_OverwriteSlot != 0)
+        label(L"セーブ " + std::to_wstring(m_OverwriteSlot) + L" を上書きして始める", 404, 504, 22);
+    label(L"戻る", 404, 572, 22);
+    if (m_LoadFailed)
+        label(continuing ? L"セーブを読み込めませんでした。" : L"セーブを作成できませんでした。",
+            404, 611, 17);
+    FontRenderer::End();
 }
 
 void TitleScene::CreateTitleLogo()
@@ -1232,13 +1365,6 @@ void TitleScene::DrawMenu(float opacity)
     drawLabel(start, L"START");
     drawLabel(resume, L"CONTINUE");
     drawLabel(exit, L"EXIT");
-    if (m_LoadFailed)
-    {
-        FontRenderer::DrawText(L"Could not load save data.", layout.Font(18.0f),
-            layout.Point(110.0f, 565.0f), layout.Point(380.0f, 30.0f),
-            Color(1.0f, 0.68f, 0.55f, opacity));
-    }
-
     FontRenderer::End();
 }
 
@@ -1322,6 +1448,8 @@ void TitleScene::Draw(uint64_t delta)
     const float progress = m_TransitionTime / FadeDuration;
     const float uiOpacity = 1.0f - (std::min)(progress / 0.65f, 1.0f);
     DrawMenu(uiOpacity);
+    if (m_SaveSlotMode != SaveSlotMode::Closed)
+        DrawSaveSlots();
 
     // SpriteとFontの後に描き、文字を含む画面全体を覆う。
     if (m_State != TitleSceneState::Idle && m_SolidTexture)
@@ -1345,5 +1473,6 @@ void TitleScene::Draw(uint64_t delta)
     //            DrawDebugUI();
     //    });
 }
+
 
 

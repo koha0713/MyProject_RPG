@@ -1,5 +1,6 @@
 ﻿#pragma once
 
+#include "SaveManager.h"
 #include <array>
 #include <random>
 #include <d3d11.h>
@@ -131,6 +132,13 @@ private:
 
     GameObject* m_StartButton = nullptr;
     GameObject* m_ContinueButton = nullptr;
+    enum class SaveSlotMode { Closed, NewGame, Continue };
+    void OpenSaveSlots(SaveSlotMode mode);
+    void UpdateSaveSlots();
+    void DrawSaveSlots();
+    SaveSlotMode m_SaveSlotMode = SaveSlotMode::Closed;
+    std::array<SaveSlotInfo, SaveManager::SlotCount> m_SaveSlots{};
+    int m_OverwriteSlot = 0;
     bool m_LoadFailed = false;
     GameObject* m_ExitButton = nullptr;
     GameObject* m_HoveredButton = nullptr;
@@ -153,4 +161,5 @@ private:
 };
 
 REGISTER_CLASS(TitleScene)
+
 

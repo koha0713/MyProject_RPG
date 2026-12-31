@@ -15,7 +15,30 @@
 
 namespace
 {
-    const std::filesystem::path SavePath = "SaveData/SaveData.txt";
+    const std::filesystem::path LegacySavePath = "SaveData/SaveData.txt";
+
+    bool IsValidSlot(int slot)
+    {
+        return slot >= 1 && slot <= SaveManager::SlotCount;
+    }
+
+    std::filesystem::path SlotPath(int slot)
+    {
+        return std::filesystem::path("SaveData") / ("Slot" + std::to_string(slot) + ".txt");
+    }
+
+    std::filesystem::path ReadPath(int slot)
+    {
+        auto path = SlotPath(slot);
+        // 初回だけ旧セーブをスロット1として扱い、次の保存は新しい経路へ書く。
+        if (slot == 1)
+        {
+            std::error_code error;
+            if (!std::filesystem::exists(path, error) && !error)
+                return LegacySavePath;
+        }
+        return path;
+    }
     constexpr int MaxRecords = 100000;
     constexpr int MaxValue = (std::numeric_limits<int>::max)();
 
@@ -25,9 +48,9 @@ namespace
     }
 
     // Validate the entire file before changing the active game.
-    bool ReadSave(GameSaveData& data)
+    bool ReadSave(const std::filesystem::path& path, GameSaveData& data)
     {
-        std::ifstream stream(SavePath, std::ios::binary);
+        std::ifstream stream(path, std::ios::binary);
         std::vector<ProgressText::Fields> sections;
         if (!stream || !ProgressText::Read(stream, sections, false))
             return false;
@@ -97,14 +120,14 @@ namespace
         return true;
     }
 
-    bool WriteSave(const GameSaveData& data)
+    bool WriteSave(const std::filesystem::path& path, const GameSaveData& data)
     {
         std::error_code error;
-        std::filesystem::create_directories(SavePath.parent_path(), error);
+        std::filesystem::create_directories(path.parent_path(), error);
         if (error)
             return false;
 
-        auto temporary = SavePath;
+        auto temporary = path;
         temporary += ".tmp";
         std::ofstream stream(temporary, std::ios::binary | std::ios::trunc);
         if (!stream)
@@ -155,11 +178,11 @@ namespace
         if (stream)
         {
 #ifdef _WIN32
-            if (::MoveFileExW(temporary.c_str(), SavePath.c_str(),
+            if (::MoveFileExW(temporary.c_str(), path.c_str(),
                 MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH))
                 return true;
 #else
-            std::filesystem::rename(temporary, SavePath, error);
+            std::filesystem::rename(temporary, path, error);
             if (!error)
                 return true;
 #endif
@@ -171,17 +194,57 @@ namespace
 
 bool SaveManager::HasSaveData() const
 {
-    std::error_code error;
-    return std::filesystem::is_regular_file(SavePath, error);
+    for (int slot = 1; slot <= SlotCount; ++slot)
+    {
+        if (InspectSlot(slot).Occupied)
+            return true;
+    }
+    return false;
 }
 
-bool SaveManager::Load()
+SaveSlotInfo SaveManager::InspectSlot(int slot) const
 {
-    GameSaveData loaded;
-    if (!ReadSave(loaded))
+    if (!IsValidSlot(slot))
+        return {};
+
+    const auto path = ReadPath(slot);
+    std::error_code error;
+    if (!std::filesystem::exists(path, error))
+        return {static_cast<bool>(error), false};
+
+    GameSaveData data;
+    if (!ReadSave(path, data))
+        return {true, false};
+    return {true, true, data.Day, data.Gold};
+}
+
+bool SaveManager::NewGame(int slot)
+{
+    if (!IsValidSlot(slot))
         return false;
+
+    GameSaveData fresh;
+    m_SaveFailed = !WriteSave(SlotPath(slot), fresh);
+    if (m_SaveFailed)
+        return false;
+
+    m_Data = std::move(fresh);
+    m_ActiveSlot = slot;
+    return true;
+}
+
+bool SaveManager::Load(int slot)
+{
+    if (!IsValidSlot(slot))
+        return false;
+
+    GameSaveData loaded;
+    if (!ReadSave(ReadPath(slot), loaded))
+        return false;
+
     QUEST_MANAGER.ApplySaveData(loaded.Quests);
     m_Data = std::move(loaded);
+    m_ActiveSlot = slot;
     m_SaveFailed = false;
     return true;
 }
@@ -189,7 +252,6 @@ bool SaveManager::Load()
 bool SaveManager::Save()
 {
     m_Data.Quests = QUEST_MANAGER.CreateSaveData();
-    m_SaveFailed = !WriteSave(m_Data);
+    m_SaveFailed = !WriteSave(SlotPath(m_ActiveSlot), m_Data);
     return !m_SaveFailed;
 }
-

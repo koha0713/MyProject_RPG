@@ -36,6 +36,14 @@ struct GameSaveData
     std::vector<QuestSaveData> Quests;
 };
 
+struct SaveSlotInfo
+{
+    bool Occupied = false;
+    bool Readable = false;
+    int Day = 1;
+    int Gold = 0;
+};
+
 class SaveManager
 {
 public:
@@ -45,10 +53,13 @@ public:
         return instance;
     }
 
-    // 新規開始ではメモリだけ初期化し、既存ファイルは次の保存まで保持する。
-    void NewGame() { m_Data = {}; m_SaveFailed = false; }
+    static constexpr int SlotCount = 3;
+
+    // 書き込みに成功してから使用中のスロットと進行状態を切り替える。
+    bool NewGame(int slot);
     bool HasSaveData() const;
-    bool Load();
+    SaveSlotInfo InspectSlot(int slot) const;
+    bool Load(int slot);
     bool Save();
     bool SaveFailed() const { return m_SaveFailed; }
     GameSaveData& Data() { return m_Data; }
@@ -56,8 +67,10 @@ public:
 
 private:
     GameSaveData m_Data;
+    int m_ActiveSlot = 1;
     bool m_SaveFailed = false;
 };
 
 #define SAVE_MANAGER SaveManager::GetInstance()
+
 
