@@ -36,6 +36,9 @@ public:
 	~TownScene() override;
 
 	void Initialize() override;
+	SceneLoadTask InitializeInSteps() override;
+	void PreloadAssets(const std::atomic_bool& stop, ScenePreloadProgress& progress) const override;
+	void OnActivated() override;
 
 	void Finalize() override;
 
@@ -130,4 +133,5 @@ private:
 };
 
 REGISTER_CLASS(TownScene)
+
 

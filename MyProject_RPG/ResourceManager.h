@@ -1,5 +1,8 @@
-#pragma once
+ï»¿#pragma once
+#include <atomic>
 #include <memory>
+#include <set>
+#include <mutex>
 #include <string>
 #include <unordered_map>
 #include "NonCopyable.h"
@@ -7,68 +10,73 @@
 #include "Texture.h"
 
 class TextureResource;
+struct ScenePreloadProgress;
 
 /**
  * @class ResourceManager
- * @brief ƒŠƒ\[ƒXŠÇ—ƒNƒ‰ƒX
- * @details “¯‚¶ƒpƒX‚ÌƒŠƒ\[ƒX‚ªŠù‚É“Ç‚İ‚Ü‚ê‚Ä‚¢‚éê‡A
- * 			Ä“x“Ç‚İ‚Ü‚¸‚ÉŠù‘¶‚ÌƒŠƒ\[ƒX‚ğ•Ô‚·
- *			ŠeêŠ‚ÅResource‚ğg—p‚·‚éê‡‚Í•K‚¸Load‚ÅŒÄ‚Ño‚·‚±‚Æ
+ * @brief ãƒªã‚½ãƒ¼ã‚¹ç®¡ç†ã‚¯ãƒ©ã‚¹
+ * @details åŒã˜ãƒ‘ã‚¹ã®ãƒªã‚½ãƒ¼ã‚¹ãŒæ—¢ã«èª­ã¿è¾¼ã¾ã‚Œã¦ã„ã‚‹å ´åˆã€
+ * 			å†åº¦èª­ã¿è¾¼ã¾ãšã«æ—¢å­˜ã®ãƒªã‚½ãƒ¼ã‚¹ã‚’è¿”ã™
+ *			å„å ´æ‰€ã§Resourceã‚’ä½¿ç”¨ã™ã‚‹å ´åˆã¯å¿…ãšLoadã§å‘¼ã³å‡ºã™ã“ã¨
  */
 
 class ResourceManager : private NonCopyable
 {
 public:
 	//====================
-	// ƒ‰ƒCƒtƒTƒCƒNƒ‹
+	// ãƒ©ã‚¤ãƒ•ã‚µã‚¤ã‚¯ãƒ«
 	//====================
 	ResourceManager() = default;
 	~ResourceManager() = default;
 
 	/**
-	 * @brief ‰Šú‰»ˆ—
+	 * @brief åˆæœŸåŒ–å‡¦ç†
 	 */
 	void Initialize();
 
+	// å…ˆèª­ã¿å¯¾è±¡ã‚’ç¢ºå®šã—ã¦ã‹ã‚‰ã€å‡¦ç†ã—ãŸãƒ•ã‚¡ã‚¤ãƒ«æ•°ã‚’ãƒ¯ãƒ¼ã‚«ãƒ¼ã‹ã‚‰é€šçŸ¥ã™ã‚‹ã€‚
+	void Preload(const std::set<std::string>& models, const std::set<std::string>& textures,
+		const std::atomic_bool& stop, ScenePreloadProgress& progress);
+
 	/**
-	 * @brief I—¹ˆ—
+	 * @brief çµ‚äº†å‡¦ç†
 	 */
 	void Finalize();
 
 	//====================
-	// ModelDataŠÖŒW
+	// ModelDataé–¢ä¿‚
 	//====================
 	/**
-	 * @brief ModelDataæ“¾
-	 * @param filePath ƒ‚ƒfƒ‹ƒtƒ@ƒCƒ‹–¼
-	 * @return æ“¾‚µ‚½ModelData
+	 * @brief ModelDataå–å¾—
+	 * @param filePath ãƒ¢ãƒ‡ãƒ«ãƒ•ã‚¡ã‚¤ãƒ«å
+	 * @return å–å¾—ã—ãŸModelData
 	 */
 	std::shared_ptr<ModelData> LoadModel(
 		const std::string& filePath);
 
 	/**
-	 * @brief ModelData‚ğ‰ğ•ú
+	 * @brief ModelDataã‚’è§£æ”¾
 	 */
 	void UnloadModel(
 		const std::string& filePath);
 
 	 /**
-	  * @brief ModelData‚ğ‘S‚Ä‰ğ•ú
+	  * @brief ModelDataã‚’å…¨ã¦è§£æ”¾
 	  */
 	void ClearModels();
 
 	//====================
-	// TextureŠÖŒW
+	// Textureé–¢ä¿‚
 	//====================
 
 	/**
-	 * @brief Textureæ“¾
+	 * @brief Textureå–å¾—
 	 *
 	 * @details
-	 * “¯‚¶ƒpƒX‚ÌTexture‚ªŠù‚Éƒ[ƒhÏ‚İ‚È‚ç
-	 * Šù‘¶Texture‚ğ•Ô‚·B
+	 * åŒã˜ãƒ‘ã‚¹ã®TextureãŒæ—¢ã«ãƒ­ãƒ¼ãƒ‰æ¸ˆã¿ãªã‚‰
+	 * æ—¢å­˜Textureã‚’è¿”ã™ã€‚
 	 *
-	 * @param filePath Textureƒtƒ@ƒCƒ‹ƒpƒX
+	 * @param filePath Textureãƒ•ã‚¡ã‚¤ãƒ«ãƒ‘ã‚¹
 	 *
 	 * @return Texture
 	 */
@@ -76,30 +84,31 @@ public:
 		const std::string& filePath);
 
 	/**
-	 * @brief Texture‚ğResourceManager‚©‚çíœ
+	 * @brief Textureã‚’ResourceManagerã‹ã‚‰å‰Šé™¤
 	 */
 	void UnloadTexture(
 		const std::string& filePath);
 
 	/**
-	 * @brief Texture‚ğ‘S‚Äíœ
+	 * @brief Textureã‚’å…¨ã¦å‰Šé™¤
 	 */
 	void ClearTextures();
 
 private:
+	std::mutex m_CacheMutex;
 	//====================
-	// ƒƒ“ƒo•Ï”
+	// ãƒ¡ãƒ³ãƒå¤‰æ•°
 	//====================
 	/**
-	 * @brief ƒ‚ƒfƒ‹ƒf[ƒ^‚Ìƒ}ƒbƒv
+	 * @brief ãƒ¢ãƒ‡ãƒ«ãƒ‡ãƒ¼ã‚¿ã®ãƒãƒƒãƒ—
 	 */
 	std::unordered_map<
 		std::string,
 		std::shared_ptr<ModelData>
-	> m_ModelDataMap;	// ƒ‚ƒfƒ‹ƒf[ƒ^‚Ìƒ}ƒbƒv
+	> m_ModelDataMap;	// ãƒ¢ãƒ‡ãƒ«ãƒ‡ãƒ¼ã‚¿ã®ãƒãƒƒãƒ—
 
 	/**
-	 * @brief TextureƒLƒƒƒbƒVƒ…
+	 * @brief Textureã‚­ãƒ£ãƒƒã‚·ãƒ¥
 	 */
 	std::unordered_map<
 		std::string,
@@ -108,8 +117,8 @@ private:
 	
 public:
 	/**
-	 * @brief ResourceManager‚ÌƒCƒ“ƒXƒ^ƒ“ƒX‚ğæ“¾
-	 * @return ResourceManager‚ÌƒCƒ“ƒXƒ^ƒ“ƒX
+	 * @brief ResourceManagerã®ã‚¤ãƒ³ã‚¹ã‚¿ãƒ³ã‚¹ã‚’å–å¾—
+	 * @return ResourceManagerã®ã‚¤ãƒ³ã‚¹ã‚¿ãƒ³ã‚¹
 	 */
 	static ResourceManager& GetInstance()
 	{
@@ -120,6 +129,6 @@ public:
 };
 
 /**
- * @brief ResourceManagerŠÈˆÕƒAƒNƒZƒX
+ * @brief ResourceManagerç°¡æ˜“ã‚¢ã‚¯ã‚»ã‚¹
  */
 #define RESOURCE_MANAGER ResourceManager::GetInstance()

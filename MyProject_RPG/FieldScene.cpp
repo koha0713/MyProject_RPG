@@ -5,6 +5,7 @@
 
 #include <cmath>
 #include <initializer_list>
+#include <string_view>
 
 // Component
 #include "ModelComponent.h"
@@ -141,7 +142,88 @@ FieldScene::FieldScene()
 FieldScene::~FieldScene() =
 default;
 
+// ワーカー上ではD3D11 Deviceによるリソース生成まで。Contextは使用しない。
+void FieldScene::PreloadAssets(const std::atomic_bool& stop, ScenePreloadProgress& progress) const
+{
+	CharaMapData map;
+	CharaMapLoader::Load("Assets/Map/CharaMap.txt", map);
+	const auto usesAsset = [&](std::string_view path)
+	{
+		constexpr std::string_view playerDir = "Assets/Models/Character/Player/";
+		constexpr std::string_view enemyDir = "Assets/Models/Enemy/";
+		if (path.starts_with(playerDir))
+		{
+			const auto filename = path.substr(playerDir.size());
+			for (const auto& spawn : map.Characters)
+			{
+				const std::string_view type = spawn.Type;
+				if (spawn.Kind == CharacterSpawnKind::Player && filename.starts_with(type) &&
+					filename.size() > type.size() &&
+					(filename[type.size()] == '.' || filename[type.size()] == '_'))
+					return true;
+			}
+			return false;
+		}
+		if (path.starts_with(enemyDir))
+		{
+			for (const auto& spawn : map.Characters)
+			{
+				if (spawn.Kind == CharacterSpawnKind::Enemy)
+					return true;
+			}
+			return false;
+		}
+		return true;
+	};
+	const char* models[] = {
+		"Assets/Models/Character/Player/Cleric.fbx",
+		"Assets/Models/Character/Player/Monk.fbx",
+		"Assets/Models/Character/Player/Ranger.fbx",
+		"Assets/Models/Character/Player/Rogue.fbx",
+		"Assets/Models/Character/Player/Warrior.fbx",
+		"Assets/Models/Character/Player/Wizard.fbx",
+		"Assets/Models/Enemy/Big_FBX/Ninja.fbx",
+		"Assets/Models/field/House_1.fbx",
+	};
+	const char* textures[] = {
+		"Assets/Models/Character/Player/Cleric_Texture.png",
+		"Assets/Models/Character/Player/Monk_Texture.png",
+		"Assets/Models/Character/Player/Ranger_Bow_Texture.png",
+		"Assets/Models/Character/Player/Ranger_Texture.png",
+		"Assets/Models/Character/Player/Rogue_Texture.png",
+		"Assets/Models/Character/Player/Warrior_Sword_Texture.png",
+		"Assets/Models/Character/Player/Warrior_Texture.png",
+		"Assets/Models/Character/Player/Wizard_Texture.png",
+		"Assets/Models/Enemy/Atlas_Monsters.png",
+		"Assets/Textures/Terrain/Grass01.png",
+		"Assets/Textures/Terrain/GrassBlade.png",
+		"Assets/Textures/Terrain/Parchment.png",
+		"Assets/Textures/Terrain/Rock01.png",
+		"Assets/Textures/Terrain/Sand01.png",
+		"Assets/Textures/Terrain/WaterNormal_1.png",
+	};
+	std::set<std::string> modelJobs;
+	std::set<std::string> textureJobs;
+	for (const char* path : models)
+	{
+		if (usesAsset(path))
+			modelJobs.emplace(path);
+	}
+	for (const char* path : textures)
+	{
+		if (usesAsset(path))
+			textureJobs.emplace(path);
+	}
+	RESOURCE_MANAGER.Preload(modelJobs, textureJobs, stop, progress);
+}
+
 void FieldScene::Initialize()
+{
+	auto steps = InitializeInSteps();
+	while (!steps.Advance()) {}
+}
+
+SceneLoadTask FieldScene::InitializeInSteps()
 {
     m_CreditedEnemyIDs.clear();
 	if (!m_GridMap.Initialize(
@@ -149,7 +231,7 @@ void FieldScene::Initialize()
 		20,
 		2.0f))
 	{
-		return;
+		co_return;
 	}
 
 	//=====================================================
@@ -241,6 +323,8 @@ void FieldScene::Initialize()
 				"TerrainRenderer Build Failed.\n");
 		}
 
+		co_yield 1.0f / 4.0f; // 地形メッシュ完了
+
 		//=====================================================
 		// Water Normal Map
 		//=====================================================
@@ -319,6 +403,7 @@ void FieldScene::Initialize()
 			SetGrassTexture(
 				grassTexture_1);
 
+		co_await std::suspend_always{};
 		m_GrassRenderer->
 			BuildGrass(
 				m_TerrainRenderer->
@@ -344,6 +429,8 @@ void FieldScene::Initialize()
 			"VisibilityTexture Initialize failed.\n");
 	}
 
+	co_yield 2.0f / 4.0f; // 草と可視範囲の準備完了
+
 	// GameObjectの初期化
 	{
 		//=====================================================
@@ -360,16 +447,19 @@ void FieldScene::Initialize()
 				"[FieldScene] "
 				"Failed to load CharaMap.\n");
 
-			return;
+			co_return;
 		}
 
 		//=====================================================
 		// Character生成
 		//=====================================================
 
+		unsigned spawned = 0;
 		for (const CharacterSpawnData& spawnData :
 			charaMapData.Characters)
 		{
+			if (spawned++ % 4 == 0)
+				co_await std::suspend_always{};
 			switch (spawnData.Kind)
 			{
 			case CharacterSpawnKind::Player:
@@ -629,6 +719,7 @@ void FieldScene::Initialize()
 			"TownScene");
 	}
 
+	co_yield 3.0f / 4.0f; // キャラ・カメラ・UIの生成完了
 	m_TurnManager.Initialize();
 	m_gameObjectManager.Initialize();
     for (auto* player : m_gameObjectManager.FindByTag(Tag::Player))
@@ -1058,7 +1149,7 @@ void FieldScene::Update(
             }
         }
         SAVE_MANAGER.Save();
-        SceneManager::SetCurrentScene("TownScene");
+        SceneManager::LoadScene("TownScene", true);
     };
 
     // If the whole party is down, retreat so the player can rest at the inn.
@@ -4115,4 +4206,5 @@ UpdatePlayerVisibility()
 			GetDeviceContext(),
 			m_VisibilityMap);
 }
+
 

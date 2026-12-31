@@ -83,6 +83,7 @@
       <SDLCheck>true</SDLCheck>
       <PreprocessorDefinitions>WIN32;_DEBUG;_CONSOLE;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <ConformanceMode>true</ConformanceMode>
+      <LanguageStandard>stdcpp20</LanguageStandard>
     </ClCompile>
     <Link>
       <SubSystem>Console</SubSystem>
@@ -97,6 +98,7 @@
       <SDLCheck>true</SDLCheck>
       <PreprocessorDefinitions>WIN32;NDEBUG;_CONSOLE;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <ConformanceMode>true</ConformanceMode>
+      <LanguageStandard>stdcpp20</LanguageStandard>
     </ClCompile>
     <Link>
       <SubSystem>Console</SubSystem>
@@ -215,6 +217,8 @@
     <ClInclude Include="RogueClassComponent.h" />
     <ClInclude Include="SceneClassFactory.h" />
     <ClInclude Include="SceneManager.h" />
+    <ClInclude Include="LoadingScene.h" />
+    <ClInclude Include="SceneLoadTask.h" />
     <ClInclude Include="SoundCategory.h" />
     <ClInclude Include="SoundData.h" />
     <ClInclude Include="SoundHandle.h" />
@@ -307,6 +311,7 @@
     <ClCompile Include="Renderer.cpp" />
     <ClCompile Include="ResourceManager.cpp" />
     <ClCompile Include="SceneManager.cpp" />
+    <ClCompile Include="LoadingScene.cpp" />
     <ClCompile Include="SoundManager.cpp" />
     <ClCompile Include="SpriteRenderer.cpp" />
     <ClCompile Include="TargetingSystem.cpp" />
@@ -503,8 +508,15 @@
   </ImportGroup>
   <ItemGroup>
     <None Include="Assets\Data\Quest\DefeatQuest.txt" />
+    <None Include="Assets\Textures\Loading\Loading_Common.png" />
+    <None Include="Assets\Textures\Loading\LoadingParty.png" />
   </ItemGroup>
   <Target Name="CopyQuestTemplates" AfterTargets="Build">
     <Copy SourceFiles="$(ProjectDir)Assets\Data\Quest\DefeatQuest.txt" DestinationFolder="$(OutDir)Assets\Data\Quest" SkipUnchangedFiles="true" Condition="'$(OutDir)' != '$(ProjectDir)'" />
   </Target>
+  <Target Name="CopyLoadingAssets" AfterTargets="Build" Condition="'$(OutDir)' != '$(ProjectDir)'">
+    <Copy SourceFiles="$(ProjectDir)Assets\Textures\Loading\Loading_Common.png;$(ProjectDir)Assets\Textures\Loading\LoadingParty.png"
+          DestinationFolder="$(OutDir)Assets\Textures\Loading" SkipUnchangedFiles="true" />
+  </Target>
 </Project>
+

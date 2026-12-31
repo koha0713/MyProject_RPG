@@ -1,4 +1,4 @@
-#pragma once
+ï»¿#pragma once
 #include <string>
 #include <memory>
 #include <unordered_map>
@@ -6,20 +6,25 @@
 #include "IScene.h"
 #include "NonCopyable.h"
 
-// ‘O•ûéŒ¾
+// å‰æ–¹å®£è¨€
 class IScene;
+class LoadingScene;
 
 /**
- * @brief SceneManagerƒNƒ‰ƒX
+ * @brief SceneManagerã‚¯ãƒ©ã‚¹
  */
 class SceneManager : NonCopyable {
 	
 	static inline std::unordered_map<std::string, std::unique_ptr<IScene>> m_scenes{};
 	static inline std::string m_currentSceneName{};
 
+	friend class LoadingScene;
+	static void ActivateScene(std::string name, std::unique_ptr<IScene> scene);
+	static std::unique_ptr<IScene> TakeCurrentScene();
+
 public:
 	//====================
-	// ƒ‰ƒCƒtƒTƒCƒNƒ‹
+	// ãƒ©ã‚¤ãƒ•ã‚µã‚¤ã‚¯ãƒ«
 	//====================
 	static void Initialize();
 	static void Finalize();
@@ -27,9 +32,11 @@ public:
 	static void Draw(uint64_t delta);
 
 	//====================
-	// ƒV[ƒ“ƒ}ƒl[ƒWƒƒ[ŠÖ˜A
+	// ã‚·ãƒ¼ãƒ³ãƒãƒãƒ¼ã‚¸ãƒ£ãƒ¼é–¢é€£
 	//====================
 	static void SetCurrentScene(std::string);
+	// æ—¢ã«æš—è»¢æ¸ˆã¿ã®Sceneã‹ã‚‰ã¯ã€å‰Sceneã®æš—è»¢ã‚’çœç•¥ã§ãã‚‹ã€‚
+	static void LoadScene(std::string destination, bool fadePrevious = false);
 	static IScene* GetCurrentScene()
 	{
 		return m_scenes[m_currentSceneName].get();

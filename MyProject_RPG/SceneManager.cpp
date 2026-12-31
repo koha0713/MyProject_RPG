@@ -1,8 +1,11 @@
-#include "SceneManager.h"
+ï»¿#include "SceneManager.h"
 #include "SceneClassFactory.h"
+#include "LoadingScene.h"
+
+#include <utility>
 
 //==============================
-// ƒ‰ƒCƒtƒTƒCƒNƒ‹
+// ãƒ©ã‚¤ãƒ•ã‚µã‚¤ã‚¯ãƒ«
 //==============================
 void SceneManager::Initialize()
 {
@@ -10,11 +13,11 @@ void SceneManager::Initialize()
 }
 
 /**
- * @brief I—¹ˆ—F“o˜^‚³‚ê‚Ä‚¢‚éƒV[ƒ“‚ð‘S‚Ä”jŠü
+ * @brief çµ‚äº†å‡¦ç†ï¼šç™»éŒ²ã•ã‚Œã¦ã„ã‚‹ã‚·ãƒ¼ãƒ³ã‚’å…¨ã¦ç ´æ£„
  */
 void SceneManager::Finalize()
 {
-	// “o˜^‚³‚ê‚Ä‚¢‚é‘S‚Ä‚ÌƒV[ƒ“‚ÌI—¹ˆ—
+	// ç™»éŒ²ã•ã‚Œã¦ã„ã‚‹å…¨ã¦ã®ã‚·ãƒ¼ãƒ³ã®çµ‚äº†å‡¦ç†
 	for (auto& s : m_scenes)
 	{
 		s.second->Finalize();
@@ -27,28 +30,63 @@ void SceneManager::Finalize()
 
 void SceneManager::Update(uint64_t delta)
 {
-	// Œ»Ý‚ÌƒV[ƒ“‚ðXV
+	// ç¾åœ¨ã®ã‚·ãƒ¼ãƒ³ã‚’æ›´æ–°
 	m_scenes[m_currentSceneName]->Update(delta);
 
 }
 
 void SceneManager::Draw(uint64_t delta)
 {
-	// Œ»Ý‚ÌƒV[ƒ“‚ð•`‰æ
+	// ç¾åœ¨ã®ã‚·ãƒ¼ãƒ³ã‚’æç”»
 	m_scenes[m_currentSceneName]->Draw(delta);
 
 }
 
-void SceneManager::SetCurrentScene(std::string currentscenename)
+std::unique_ptr<IScene> SceneManager::TakeCurrentScene()
 {
-	// Œ»Ý‚ÌƒV[ƒ“‚ª‘¶Ý‚·‚éê‡AI—¹ˆ—‚ðŒÄ‚Ño‚·
-	if (!m_currentSceneName.empty())
+	auto it = m_scenes.find(m_currentSceneName);
+	if (it == m_scenes.end())
+		return nullptr;
+
+	auto scene = std::move(it->second);
+	m_scenes.erase(it);
+	return scene;
+}
+
+void SceneManager::SetCurrentScene(std::string name)
+{
+	auto scene = SceneClassFactory::GetInstance().Create(name);
+	if (!scene)
+		return;
+
+	if (auto previous = TakeCurrentScene())
+		previous->Finalize();
+	m_currentSceneName = name;
+	scene->Initialize();
+	ActivateScene(std::move(name), std::move(scene));
+}
+
+void SceneManager::LoadScene(std::string destination, bool fadePrevious)
+{
+	auto previous = TakeCurrentScene();
+	if (!fadePrevious && previous)
 	{
-		m_scenes[m_currentSceneName]->Finalize();
-		m_scenes.erase(m_currentSceneName);
+		previous->Finalize();
+		previous.reset();
 	}
-	m_currentSceneName = currentscenename;
-	auto obj = SceneClassFactory::GetInstance().Create(currentscenename);
-	obj->Initialize();
-	m_scenes[m_currentSceneName] = std::move(obj);
+
+	auto loading = std::make_unique<LoadingScene>(std::move(destination), std::move(previous));
+	loading->Initialize();
+	ActivateScene("LoadingScene", std::move(loading));
+}
+
+void SceneManager::ActivateScene(std::string name, std::unique_ptr<IScene> scene)
+{
+	if (auto previous = TakeCurrentScene())
+		previous->Finalize();
+
+	m_currentSceneName = std::move(name);
+	auto* active = scene.get();
+	m_scenes[m_currentSceneName] = std::move(scene);
+	active->OnActivated();
 }

@@ -1,4 +1,4 @@
-#pragma once
+ï»¿#pragma once
 
 #include <string>
 #include <memory>
@@ -25,27 +25,27 @@
 #include "VisibilityTexture.h"
 
 /**
- * @brief Player‘€ìó‘Ô
+ * @brief Playeræ“ä½œçŠ¶æ…‹
  */
 enum class PlayerInputMode
 {
 	/**
-	 * @brief ’Êíó‘Ô
+	 * @brief é€šå¸¸çŠ¶æ…‹
 	 */
 	None,
 
 	/**
-	 * @brief RadialMenu‘€ì’†
+	 * @brief RadialMenuæ“ä½œä¸­
 	 */
 	RadialMenu,
 
 	/**
-	 * @brief Action‘ÎÛ‘I‘ğ’†
+	 * @brief Actionå¯¾è±¡é¸æŠä¸­
 	 */
 	TargetSelection,
 
 	/**
-	 * @brief ActionÀs’†
+	 * @brief Actionå®Ÿè¡Œä¸­
 	 */
 	Executing
 };
@@ -69,6 +69,8 @@ public:
 	~FieldScene() override;
 
 	void Initialize() override;
+	SceneLoadTask InitializeInSteps() override;
+	void PreloadAssets(const std::atomic_bool& stop, ScenePreloadProgress& progress) const override;
 
 	void Finalize() override;
 
@@ -88,12 +90,12 @@ private:
 
 	void CheckPlayerTurnEnd();
 
-	// –¡•û‚Ì‘I‘ğ‚ğ‰ğœ‚µA“Gƒ^[ƒ“‚ğŠJn‚·‚éB
+	// å‘³æ–¹ã®é¸æŠã‚’è§£é™¤ã—ã€æ•µã‚¿ãƒ¼ãƒ³ã‚’é–‹å§‹ã™ã‚‹ã€‚
 	void EndPlayerPhase();
 
 	void UpdateNextTurnButton();
 
-	// Œ»İ‚Ì“ü—Íó‘Ô‚©‚çAP—\‚ğŒˆ‚ßAÚ×HUD‚Ö”½‰f‚·‚éB
+	// ç¾åœ¨ã®å…¥åŠ›çŠ¶æ…‹ã‹ã‚‰APäºˆå‘Šã‚’æ±ºã‚ã€è©³ç´°HUDã¸åæ˜ ã™ã‚‹ã€‚
 	void RefreshPlayerHUD();
 
 	//=================================================
@@ -124,12 +126,12 @@ private:
 	//=================================================
 
 	/**
-	 * @brief ‘SPlayer‚ÌÀs’†Action‚ªI—¹‚µ‚Ä‚¢‚é‚©
+	 * @brief å…¨Playerã®å®Ÿè¡Œä¸­ActionãŒçµ‚äº†ã—ã¦ã„ã‚‹ã‹
 	 */
 	bool AreAllPlayerActionsFinished() const;
 
 	/**
-	 * @brief ‘SPlayer‚ÌAP‚ª0‚©
+	 * @brief å…¨Playerã®APãŒ0ã‹
 	 */
 	bool AreAllPlayersOutOfAP() const;
 
@@ -138,14 +140,14 @@ private:
 	//=================================================
 
 	/**
-	 * @brief Playerã‚Å¶Mouse‚ª‰Ÿ‚³‚ê‚½
+	 * @brief Playerä¸Šã§å·¦MouseãŒæŠ¼ã•ã‚ŒãŸ
 	 */
 	void BeginRadialPress(
 		float mouseX,
 		float mouseY);
 
 	/**
-	 * @brief Radial‘€ìXV
+	 * @brief Radialæ“ä½œæ›´æ–°
 	 */
 	void UpdateRadialInput(
 		uint64_t delta,
@@ -155,25 +157,25 @@ private:
 		bool leftReleased);
 
 	/**
-	 * @brief Radial Menu‚ğÀÛ‚ÉŠJ‚­
+	 * @brief Radial Menuã‚’å®Ÿéš›ã«é–‹ã
 	 */
 	void OpenRadialMenu();
 
 	/**
-	 * @brief Radial‘€ì‚ğI—¹
+	 * @brief Radialæ“ä½œã‚’çµ‚äº†
 	 */
 	void CloseRadialMenu();
 
 	/**
-	 * @brief Radial‚©‚ç‘I‘ğ‚³‚ê‚½Action‚ğŠm’è
+	 * @brief Radialã‹ã‚‰é¸æŠã•ã‚ŒãŸActionã‚’ç¢ºå®š
 	 */
 	void ConfirmRadialAction();
 
 	/**
-	 * @brief Mouse•ûŒü‚©‚çAction‚ğ‹‚ß‚é
+	 * @brief Mouseæ–¹å‘ã‹ã‚‰Actionã‚’æ±‚ã‚ã‚‹
 	 *
 	 * @return
-	 * DeadZoneŠO‚È‚çtrueB
+	 * DeadZoneå¤–ãªã‚‰trueã€‚
 	 */
 	bool CalculateRadialAction(
 		float deltaX,
@@ -181,27 +183,27 @@ private:
 		PlayerActionType& outAction) const;
 
 	/**
-	 * @brief Action‘I‘ğŒã‚ÌInputMode‚Ö‘JˆÚ
+	 * @brief Actioné¸æŠå¾Œã®InputModeã¸é·ç§»
 	 */
 	void BeginActionSelection(
 		PlayerActionType action);
 
 	/**
-	 * @brief Target‘I‘ğ‚ğƒLƒƒƒ“ƒZƒ‹
+	 * @brief Targeté¸æŠã‚’ã‚­ãƒ£ãƒ³ã‚»ãƒ«
 	 */
 	void CancelPlayerActionSelection();
 
 	/**
-	 * @brief Action‘I‘ğŒã‚ÌTarget“ü—Íˆ—
+	 * @brief Actioné¸æŠå¾Œã®Targetå…¥åŠ›å‡¦ç†
 	 *
 	 * @details
-	 * TargetingMode‚É‰‚¶‚ÄA
+	 * TargetingModeã«å¿œã˜ã¦ã€
 	 *
-	 * EGrid
-	 * EUnit
-	 * EDirection
+	 * ãƒ»Grid
+	 * ãƒ»Unit
+	 * ãƒ»Direction
 	 *
-	 * ‚Ì“ü—Í‚ğˆ—‚·‚éB
+	 * ã®å…¥åŠ›ã‚’å‡¦ç†ã™ã‚‹ã€‚
 	 */
 	void UpdateTargetSelection();
 
@@ -210,18 +212,18 @@ private:
 		const GridPosition& goal);
 
 	/**
-	 * @brief MouseˆÊ’u‚©‚çGrid‚ğæ“¾
+	 * @brief Mouseä½ç½®ã‹ã‚‰Gridã‚’å–å¾—
 	 *
-	 * @param outGrid æ“¾‚µ‚½Grid
+	 * @param outGrid å–å¾—ã—ãŸGrid
 	 *
 	 * @return
-	 * Gridã‚ğPick‚Å‚«‚½ê‡true
+	 * Gridä¸Šã‚’Pickã§ããŸå ´åˆtrue
 	 */
 	bool TryGetMouseGrid(
 		GridPosition& outGrid) const;
 
 	/**
-	 * @brief Player‚©‚çTarget‚Ö‚Ì•ûŒü‚ğ4•ûŒü‚Ö•ÏŠ·
+	 * @brief Playerã‹ã‚‰Targetã¸ã®æ–¹å‘ã‚’4æ–¹å‘ã¸å¤‰æ›
 	 */
 	bool CalculateGridDirection(
 		const GridPosition& origin,
@@ -229,20 +231,20 @@ private:
 		GridDirection& outDirection) const;
 
 	/**
-	 * @brief Action‚É‘I‘ğ‰Â”\‚ÈTarget‚ª‘¶İ‚·‚é‚©Šm”F
+	 * @brief Actionã«é¸æŠå¯èƒ½ãªTargetãŒå­˜åœ¨ã™ã‚‹ã‹ç¢ºèª
 	 *
 	 * @details
-	 * Move‚ÍˆÚ“®‰Â”\”ÍˆÍA
-	 * Unit / Grid Action‚ÍTargetingSystem‚ğg—p‚µ‚Ä”»’è‚·‚éB
+	 * Moveã¯ç§»å‹•å¯èƒ½ç¯„å›²ã€
+	 * Unit / Grid Actionã¯TargetingSystemã‚’ä½¿ç”¨ã—ã¦åˆ¤å®šã™ã‚‹ã€‚
 	 *
-	 * Direction / Self‚Í‚±‚ÌŠÖ”‚Å‚Í§ŒÀ‚µ‚È‚¢B
+	 * Direction / Selfã¯ã“ã®é–¢æ•°ã§ã¯åˆ¶é™ã—ãªã„ã€‚
 	 */
 	bool HasSelectableTarget(
 		PlayerActionType action,
 		const PlayerActionDefinition& definition) const;
 
 	/**
-	 * @brief Party‘S‘Ì‚ÌŒ»İ‹ŠE‚ğXV‚·‚é
+	 * @brief Partyå…¨ä½“ã®ç¾åœ¨è¦–ç•Œã‚’æ›´æ–°ã™ã‚‹
 	 */
 	void UpdatePlayerVisibility();
 
@@ -287,19 +289,19 @@ private:
 	//=================================================
 
 	/**
-	 * @brief Œ»İ‘€ì‚·‚éPlayer
+	 * @brief ç¾åœ¨æ“ä½œã™ã‚‹Player
 	 *
-	 * ˆÚ“®EUŒ‚ŠJn‚É‰ğœ‚·‚éB
+	 * ç§»å‹•ãƒ»æ”»æ’ƒé–‹å§‹æ™‚ã«è§£é™¤ã™ã‚‹ã€‚
 	 */
 	GameObject*
 		m_SelectedPlayer =
 		nullptr;
 
 	/**
-	 * @brief HUD‚Ö•\¦‚·‚éPlayer
+	 * @brief HUDã¸è¡¨ç¤ºã™ã‚‹Player
 	 *
-	 * s“®ŠJnŒã‚à•Û‚·‚é‚±‚Æ‚ÅA
-	 * s“®Ï‚İó‘Ô‚ğHUD‚ÅŠm”F‚Å‚«‚éB
+	 * è¡Œå‹•é–‹å§‹å¾Œã‚‚ä¿æŒã™ã‚‹ã“ã¨ã§ã€
+	 * è¡Œå‹•æ¸ˆã¿çŠ¶æ…‹ã‚’HUDã§ç¢ºèªã§ãã‚‹ã€‚
 	 */
 	GameObject*
 		m_FocusedPlayer =
@@ -351,7 +353,7 @@ private:
 		PlayerInputMode::None;
 
 	/**
-	 * @brief Radial Menu‚©‚ç‘I‘ğ‚µ‚½Action
+	 * @brief Radial Menuã‹ã‚‰é¸æŠã—ãŸAction
 	 */
 	PlayerActionType
 		m_SelectedAction =
@@ -362,28 +364,28 @@ private:
 	//=================================================
 
 	/**
-	 * @brief Playerã‚Å¶Mouse‚ğ‰Ÿ‚µ‚Ä‚¢‚é‚©
+	 * @brief Playerä¸Šã§å·¦Mouseã‚’æŠ¼ã—ã¦ã„ã‚‹ã‹
 	 */
 	bool
 		m_RadialPressActive =
 		false;
 
 	/**
-	 * @brief ’·‰Ÿ‚µŒo‰ßŠÔ [sec]
+	 * @brief é•·æŠ¼ã—çµŒéæ™‚é–“ [sec]
 	 */
 	float
 		m_RadialHoldTime =
 		0.0f;
 
 	/**
-	 * @brief Radial Menu‚ğŠJ‚­‚Ü‚Å‚ÌŠÔ
+	 * @brief Radial Menuã‚’é–‹ãã¾ã§ã®æ™‚é–“
 	 */
 	float
 		m_RadialHoldThreshold =
 		0.18f;
 
 	/**
-	 * @brief Radial Menu’†S
+	 * @brief Radial Menuä¸­å¿ƒ
 	 */
 	float
 		m_RadialOriginX =
@@ -394,14 +396,14 @@ private:
 		0.0f;
 
 	/**
-	 * @brief Action–¢‘I‘ğ‚Æ‚·‚é’†S”¼Œa
+	 * @brief Actionæœªé¸æŠã¨ã™ã‚‹ä¸­å¿ƒåŠå¾„
 	 */
 	float
 		m_RadialDeadZone =
 		30.0f;
 
 	/**
-	 * @brief Œ»İActionŒó•â‚ª‘¶İ‚·‚é‚©
+	 * @brief ç¾åœ¨Actionå€™è£œãŒå­˜åœ¨ã™ã‚‹ã‹
 	 */
 	bool
 		m_HasRadialAction =
@@ -412,16 +414,16 @@ private:
 		PlayerActionType::Move;
 
 	/**
-	 * @brief Player‚©‚çŒ©‚½Field‚Ì’Tõó‘Ô
+	 * @brief Playerã‹ã‚‰è¦‹ãŸFieldã®æ¢ç´¢çŠ¶æ…‹
 	 */
 	VisibilityMap
 		m_VisibilityMap;
 	/**
-	 * @brief VisibilityMap‚ğTerrain Shader‚Ö“n‚·GPU Texture
+	 * @brief VisibilityMapã‚’Terrain Shaderã¸æ¸¡ã™GPU Texture
 	 */
 	VisibilityTexture
 		m_VisibilityTexture;
 };
 
-// Scene“o˜^
+// Sceneç™»éŒ²
 REGISTER_CLASS(FieldScene)

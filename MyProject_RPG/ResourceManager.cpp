@@ -1,40 +1,43 @@
-#include "ResourceManager.h"
+ï»¿#include "ResourceManager.h"
 #include "ModelLoader.h"
 #include "Renderer.h"
+#include "SceneLoadTask.h"
 #include <filesystem>
+#include <utility>
 
 //=================================================
-// ƒ‰ƒCƒtƒTƒCƒNƒ‹
+// ãƒ©ã‚¤ãƒ•ã‚µã‚¤ã‚¯ãƒ«
 //=================================================
 void ResourceManager::Initialize()
 {
-	// ‰Šú‰»ˆ—‚Í“Á‚É•K—v‚È‚µ
+	// åˆæœŸåŒ–å‡¦ç†ã¯ç‰¹ã«å¿…è¦ãªã—
 }
 
 void ResourceManager::Finalize()
 {
-	// ModelData‚ªTexture‚Ö‚Ìshared_ptr‚ğ
-	// •Û‚µ‚Ä‚¢‚é‚½‚ßModel‚©‚çæ‚É‰ğ•ú‚·‚é
+	// ModelDataãŒTextureã¸ã®shared_ptrã‚’
+	// ä¿æŒã—ã¦ã„ã‚‹ãŸã‚Modelã‹ã‚‰å…ˆã«è§£æ”¾ã™ã‚‹
 	ClearModels();
 
-	// TextureƒLƒƒƒbƒVƒ…‰ğ•ú
+	// Textureã‚­ãƒ£ãƒƒã‚·ãƒ¥è§£æ”¾
 	ClearTextures();
 }
 
 //=================================================
-// ModelDataŠÖŒW
+// ModelDataé–¢ä¿‚
 //=================================================
 std::shared_ptr<ModelData> ResourceManager::LoadModel(
 	const std::string& filePath)
 {
-	// Šù‚É“Ç‚İ‚Ü‚ê‚Ä‚¢‚éê‡‚ÍAŠù‘¶‚ÌƒŠƒ\[ƒX‚ğ•Ô‚·
-	auto it = m_ModelDataMap.find(filePath);
-	if (it != m_ModelDataMap.end())
+	// æ—¢ã«èª­ã¿è¾¼ã¾ã‚Œã¦ã„ã‚‹å ´åˆã¯ã€æ—¢å­˜ã®ãƒªã‚½ãƒ¼ã‚¹ã‚’è¿”ã™
 	{
-		return it->second;
+		const std::lock_guard lock(m_CacheMutex);
+		const auto it = m_ModelDataMap.find(filePath);
+		if (it != m_ModelDataMap.end())
+			return it->second;
 	}
 
-	// ƒ‚ƒfƒ‹ƒf[ƒ^‚ğ“Ç‚İ‚Ş(V‹K‚Ìê‡)
+	// ãƒ¢ãƒ‡ãƒ«ãƒ‡ãƒ¼ã‚¿ã‚’èª­ã¿è¾¼ã‚€(æ–°è¦ã®å ´åˆ)
 	auto modelData =
 		ModelLoader::LoadModel(
 			filePath,
@@ -44,12 +47,12 @@ std::shared_ptr<ModelData> ResourceManager::LoadModel(
 
 	if (!modelData)
 	{
-		// Assimp“Ç‚İ‚İ¸”s
+		// Assimpèª­ã¿è¾¼ã¿å¤±æ•—
 		return nullptr;
 	}
 
 	//====================
-	// GPU Mesh¶¬
+	// GPU Meshç”Ÿæˆ
 	//====================
 
 	if (!modelData->CreateGpuResources(
@@ -59,13 +62,13 @@ std::shared_ptr<ModelData> ResourceManager::LoadModel(
 	}
 
 	//====================
-	// Material Texture¶¬
+	// Material Textureç”Ÿæˆ
 	//====================
 	for (auto& material :
 		modelData->GetMaterials())
 	{
-		// Texturew’è‚ª‚È‚¢Material‚Í
-		// DiffuseColor‚¾‚¯‚Å•`‰æ‚·‚é
+		// TextureæŒ‡å®šãŒãªã„Materialã¯
+		// DiffuseColorã ã‘ã§æç”»ã™ã‚‹
 		if (material.TexturePath.empty())
 		{
 			continue;
@@ -77,11 +80,11 @@ std::shared_ptr<ModelData> ResourceManager::LoadModel(
 
 		if (!texture)
 		{
-			// Texture‚¾‚¯“Ç‚İ‚ß‚È‚­‚Ä‚à
-			// ƒ‚ƒfƒ‹‘S‘Ì‚Ìƒ[ƒh¸”s‚É‚Í‚µ‚È‚¢B
+			// Textureã ã‘èª­ã¿è¾¼ã‚ãªãã¦ã‚‚
+			// ãƒ¢ãƒ‡ãƒ«å…¨ä½“ã®ãƒ­ãƒ¼ãƒ‰å¤±æ•—ã«ã¯ã—ãªã„ã€‚
 			//
-			// Renderer‘¤‚ÅDiffuseColor‚Ö
-			// ƒtƒH[ƒ‹ƒoƒbƒN‚·‚éB
+			// Rendererå´ã§DiffuseColorã¸
+			// ãƒ•ã‚©ãƒ¼ãƒ«ãƒãƒƒã‚¯ã™ã‚‹ã€‚
 			continue;
 		}
 
@@ -89,27 +92,29 @@ std::shared_ptr<ModelData> ResourceManager::LoadModel(
 			std::move(texture);
 	}
 
-	// “Ç‚İ‚ñ‚¾ƒ‚ƒfƒ‹ƒf[ƒ^‚ğƒ}ƒbƒv‚É“o˜^
-	m_ModelDataMap.emplace(filePath, modelData);
-
-	return modelData;
+	// èª­ã¿è¾¼ã‚“ã ãƒ¢ãƒ‡ãƒ«ãƒ‡ãƒ¼ã‚¿ã‚’ãƒãƒƒãƒ—ã«ç™»éŒ²
+	// ã‚­ãƒ£ãƒƒã‚·ãƒ¥ã®æ“ä½œã ã‘ä¿è­·ã—ã€I/Oã‚„GPUãƒªã‚½ãƒ¼ã‚¹ç”Ÿæˆä¸­ã«ãƒ­ãƒƒã‚¯ã—ãªã„ã€‚
+	const std::lock_guard lock(m_CacheMutex);
+	return m_ModelDataMap.emplace(filePath, std::move(modelData)).first->second;
 }
 
 void ResourceManager::UnloadModel(
 	const std::string& filePath)
 {
-	// ƒ‚ƒfƒ‹ƒf[ƒ^‚ğƒ}ƒbƒv‚©‚çíœ
+	// ãƒ¢ãƒ‡ãƒ«ãƒ‡ãƒ¼ã‚¿ã‚’ãƒãƒƒãƒ—ã‹ã‚‰å‰Šé™¤
+	const std::lock_guard lock(m_CacheMutex);
 	m_ModelDataMap.erase(filePath);
 }
 
 void ResourceManager::ClearModels()
 {
-	// ƒ‚ƒfƒ‹ƒf[ƒ^‚ğ‘S‚Ä‰ğ•ú
+	// ãƒ¢ãƒ‡ãƒ«ãƒ‡ãƒ¼ã‚¿ã‚’å…¨ã¦è§£æ”¾
+	const std::lock_guard lock(m_CacheMutex);
 	m_ModelDataMap.clear();
 }
 
 //=================================================
-// TextureŠÖŒW
+// Textureé–¢ä¿‚
 //=================================================
 std::shared_ptr<Texture>
 ResourceManager::LoadTexture(
@@ -121,7 +126,7 @@ ResourceManager::LoadTexture(
 	}
 
 	//====================
-	// ƒpƒX³‹K‰»
+	// ãƒ‘ã‚¹æ­£è¦åŒ–
 	//====================
 
 	const std::string normalizedPath =
@@ -130,21 +135,18 @@ ResourceManager::LoadTexture(
 		.string();
 
 	//====================
-	// ƒLƒƒƒbƒVƒ…Šm”F
+	// ã‚­ãƒ£ãƒƒã‚·ãƒ¥ç¢ºèª
 	//====================
 
-	auto it =
-		m_TextureMap.find(
-			normalizedPath);
-
-	if (it !=
-		m_TextureMap.end())
 	{
-		return it->second;
+		const std::lock_guard lock(m_CacheMutex);
+		const auto it = m_TextureMap.find(normalizedPath);
+		if (it != m_TextureMap.end())
+			return it->second;
 	}
 
 	//====================
-	// V‹KTexture¶¬
+	// æ–°è¦Textureç”Ÿæˆ
 	//====================
 
 	auto texture =
@@ -158,14 +160,11 @@ ResourceManager::LoadTexture(
 	}
 
 	//====================
-	// ƒLƒƒƒbƒVƒ…“o˜^
+	// ã‚­ãƒ£ãƒƒã‚·ãƒ¥ç™»éŒ²
 	//====================
 
-	m_TextureMap.emplace(
-		normalizedPath,
-		texture);
-
-	return texture;
+	const std::lock_guard lock(m_CacheMutex);
+	return m_TextureMap.emplace(normalizedPath, std::move(texture)).first->second;
 }
 
 void ResourceManager::UnloadTexture(
@@ -176,11 +175,35 @@ void ResourceManager::UnloadTexture(
 		.lexically_normal()
 		.string();
 
+	const std::lock_guard lock(m_CacheMutex);
 	m_TextureMap.erase(
 		normalizedPath);
 }
 
 void ResourceManager::ClearTextures()
 {
+	const std::lock_guard lock(m_CacheMutex);
 	m_TextureMap.clear();
+}
+
+void ResourceManager::Preload(const std::set<std::string>& models,
+	const std::set<std::string>& textures, const std::atomic_bool& stop,
+	ScenePreloadProgress& progress)
+{
+	progress.Total.store(models.size() + textures.size());
+	for (const auto& path : models)
+	{
+		if (stop.load())
+			return;
+		LoadModel(path);
+		// ã‚­ãƒ£ãƒƒã‚·ãƒ¥ãƒ’ãƒƒãƒˆã‚„ãƒ•ã‚©ãƒ¼ãƒ«ãƒãƒƒã‚¯å¯¾è±¡ã‚‚ã€å‡¦ç†æ¸ˆã¿ã¨ã—ã¦ä¸€åº¦ã ã‘æ•°ãˆã‚‹ã€‚
+		progress.Completed.fetch_add(1);
+	}
+	for (const auto& path : textures)
+	{
+		if (stop.load())
+			return;
+		LoadTexture(path);
+		progress.Completed.fetch_add(1);
+	}
 }

@@ -260,7 +260,7 @@ struct TownScene::TownDiorama
 		return object;
 	}
 
-	void Initialize()
+	SceneLoadTask InitializeInSteps()
 	{
 		auto* cameraObject = Objects.Create<GameObject>();
 		cameraObject->SetName("TownCamera");
@@ -295,7 +295,7 @@ struct TownScene::TownDiorama
 		if (!Grid.Initialize(TownWidth, TownDepth, TownCellSize))
 		{
 			Objects.Initialize();
-			return;
+			co_return;
 		}
 
 		Plaza = Grid.GridToWorld({ 12, 10 });
@@ -336,7 +336,10 @@ struct TownScene::TownDiorama
 		const auto dirt = RESOURCE_MANAGER.LoadTexture("Assets/Textures/Terrain/Sand01.png");
 		const auto rock = RESOURCE_MANAGER.LoadTexture("Assets/Textures/Terrain/Rock01.png");
 		Terrain->SetTerrainTextures(grass, dirt, rock, dirt);
-		if (Terrain->BuildTerrain() &&
+		co_await std::suspend_always{};
+		const bool terrainBuilt = Terrain->BuildTerrain();
+		co_yield 1.0f / 3.0f; // 町の地形メッシュ完了
+		if (terrainBuilt &&
 			VisibleMap.Initialize(TerrainData) &&
 			VisibleTexture.Initialize(device, TownWidth, TownDepth))
 		{
@@ -354,12 +357,17 @@ struct TownScene::TownDiorama
 				renderer->SetVisibilityTexture(&VisibleTexture);
 				renderer->SetGrassTexture(
 					RESOURCE_MANAGER.LoadTexture("Assets/Textures/Terrain/GrassBlade.png"));
+				co_await std::suspend_always{};
 				renderer->BuildGrass(Terrain->GetChunks());
 			}
 		}
 
+		co_yield 2.0f / 3.0f; // 草と可視範囲の準備完了
 		for (const auto& model : TownModels)
+		{
+			co_await std::suspend_always{};
 			AddPlacedModel(model);
+		}
 
 		for (const auto& position : TownTrees)
 		{
@@ -742,10 +750,57 @@ default;
 // Initialize
 //=====================================================
 
+// ワーカー上ではD3D11 Deviceによるリソース生成まで。Contextは使用しない。
+void TownScene::PreloadAssets(const std::atomic_bool& stop, ScenePreloadProgress& progress) const
+{
+	std::set<std::string> models = {
+		"Assets/Models/Character/Player/Ranger.fbx",
+		"Assets/Models/Character/Player/Warrior.fbx",
+		"Assets/Models/Character/Player/Wizard.fbx",
+		"Assets/Models/Nature/NormalTree_1.fbx",
+	};
+	std::set<std::string> textures = {
+		"Assets/Models/Character/Player/Ranger_Bow_Texture.png",
+		"Assets/Models/Character/Player/Ranger_Texture.png",
+		"Assets/Models/Character/Player/Warrior_Sword_Texture.png",
+		"Assets/Models/Character/Player/Warrior_Texture.png",
+		"Assets/Models/Character/Player/Wizard_Texture.png",
+		"Assets/Models/Nature/BirchTree_Bark.png",
+		"Assets/Models/Nature/Grass.png",
+		"Assets/Models/Nature/Rocks.png",
+		"Assets/Models/Town/Castle_Tex.png",
+		"Assets/Models/Town/Guild_Tex.png",
+		"Assets/Models/Town/Inn_Tex.png",
+		"Assets/Models/Town/Tavern_Tex.png",
+		"Assets/Textures/Terrain/Grass01.png",
+		"Assets/Textures/Terrain/GrassBlade.png",
+		"Assets/Textures/Terrain/Rock01.png",
+		"Assets/Textures/Terrain/Sand01.png",
+	};
+	for (const auto& model : TownModels)
+	{
+		models.emplace(model.Model);
+		if (model.Texture)
+			textures.emplace(model.Texture);
+		if (model.SecondTexture)
+			textures.emplace(model.SecondTexture);
+	}
+	RESOURCE_MANAGER.Preload(models, textures, stop, progress);
+}
+
 void TownScene::Initialize()
 {
+	auto steps = InitializeInSteps();
+	while (!steps.Advance()) {}
+}
+
+SceneLoadTask TownScene::InitializeInSteps()
+{
 	m_Diorama = std::make_unique<TownDiorama>();
-	m_Diorama->Initialize();
+	auto world = m_Diorama->InitializeInSteps();
+	while (!world.Advance())
+		co_yield world.Progress() / 3.0f;
+	co_yield 1.0f / 3.0f; // 地形・街並み・パーティの準備完了
 	//=================================================
 	// Town UI
 	//=================================================
@@ -760,6 +815,8 @@ void TownScene::Initialize()
 	//=================================================
 	// Guild Quest UI
 	//=================================================
+
+	co_yield 2.0f / 3.0f; // 施設UIの準備完了
 
 	m_GuildQuestUI =
 		std::make_unique<
@@ -814,8 +871,14 @@ void TownScene::Initialize()
 			1.0f);
 		audio->SetCategory(
 			SoundCategory::BGM);
-		audio->Play();
 	}
+}
+
+void TownScene::OnActivated()
+{
+	// ロード画面の暗転後に町のBGMを開始する。
+	if (auto* bgm = m_GameObjectManager.FindByName("TownBGM"))
+		bgm->GetComponent<AudioSourceComponent>()->Play();
 }
 
 //=====================================================
@@ -1287,7 +1350,7 @@ void TownScene::UpdateTownTransition(float seconds)
 	// 完全に暗転したフレームを表示した後でFieldSceneへ切り替える。
 	if (town.Motion == Phase::Departing && town.Fade >= 1.0f)
 	{
-		SceneManager::SetCurrentScene("FieldScene");
+		SceneManager::LoadScene("FieldScene");
 		return;
 	}
 
@@ -2001,5 +2064,6 @@ void TownScene::DrawFacilityContent(bool textPass)
 		FontRenderer::DrawText(town.FacilityMessage, 17.0f * scale, FacilityPoint(420, 461),
 			FacilityPoint(460, 42), textColor);
 }
+
 
 

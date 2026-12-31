@@ -938,7 +938,7 @@ void TitleScene::Update(uint64_t delta)
     {
         if (m_State == TitleSceneState::Starting)
         {
-            SceneManager::SetCurrentScene("TownScene");
+            SceneManager::LoadScene("TownScene");
             return;
         }
 
@@ -1357,3 +1357,4 @@ void TitleScene::Draw(uint64_t delta)
     //            DrawDebugUI();
     //    });
 }
+

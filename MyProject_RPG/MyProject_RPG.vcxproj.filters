@@ -120,6 +120,12 @@
     <ClInclude Include="SceneManager.h">
       <Filter>ソース ファイル\Scene</Filter>
     </ClInclude>
+    <ClInclude Include="LoadingScene.h">
+      <Filter>ソース ファイル\Scene</Filter>
+    </ClInclude>
+    <ClInclude Include="SceneLoadTask.h">
+      <Filter>ソース ファイル\Scene</Filter>
+    </ClInclude>
     <ClInclude Include="SceneClassFactory.h">
       <Filter>ソース ファイル\Scene</Filter>
     </ClInclude>
@@ -467,6 +473,9 @@
     <ClCompile Include="SceneManager.cpp">
       <Filter>ソース ファイル\Scene</Filter>
     </ClCompile>
+    <ClCompile Include="LoadingScene.cpp">
+      <Filter>ソース ファイル\Scene</Filter>
+    </ClCompile>
     <ClCompile Include="TownScene.cpp">
       <Filter>ソース ファイル\Scene\scenes</Filter>
     </ClCompile>
@@ -750,3 +759,4 @@
     <None Include="Assets\Data\Quest\DefeatQuest.txt" />
   </ItemGroup>
 </Project>
+
