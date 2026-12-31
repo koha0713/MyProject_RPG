@@ -1,4 +1,5 @@
-#include "CharacterStatusComponent.h"
+ï»¿#include "CharacterStatusComponent.h"
+#include "SceneSound.h"
 
 #include <algorithm>
 
@@ -57,14 +58,14 @@ void CharacterStatusComponent::Draw()
 void CharacterStatusComponent::SetMaxHP(
 	int hp)
 {
-	// Å‘åHP‚ÍÅ’á1B
+	// æœ€å¤§HPã¯æœ€ä½1ã€‚
 	m_MaxHP =
 		(std::max)(
 			1,
 			hp);
 
-	// Character¶¬‚Ìg—p‚ğ‘z’è‚µ‚Ä
-	// Œ»İHP‚àÅ‘å’l‚Ü‚Å‰ñ•œ‚·‚éB
+	// Characterç”Ÿæˆæ™‚ã®ä½¿ç”¨ã‚’æƒ³å®šã—ã¦
+	// ç¾åœ¨HPã‚‚æœ€å¤§å€¤ã¾ã§å›å¾©ã™ã‚‹ã€‚
 	m_HP =
 		m_MaxHP;
 }
@@ -95,7 +96,9 @@ void CharacterStatusComponent::TakeDamage(
 			0;
 	}
 
-	// Œø‰ÊƒVƒXƒeƒ€Œo—R‚Å‚à’¼Úƒ_ƒ[ƒW‚Å‚àA“¯‚¶‰ÓŠ‚Å‰‰o‚ğ‹N“®‚·‚éB
+	SceneSound::Play(IsDead() ? SceneSound::BattleDown : SceneSound::BattleHit);
+
+	// åŠ¹æœã‚·ã‚¹ãƒ†ãƒ çµŒç”±ã§ã‚‚ç›´æ¥ãƒ€ãƒ¡ãƒ¼ã‚¸ã§ã‚‚ã€åŒã˜ç®‡æ‰€ã§æ¼”å‡ºã‚’èµ·å‹•ã™ã‚‹ã€‚
 	if (auto* owner = GetOwner())
 	{
 		if (auto* animation = owner->GetComponent<CharacterAnimationComponent>())
@@ -137,8 +140,8 @@ void CharacterStatusComponent::RecoverHP(
 		return;
 	}
 
-	// Œ»d—l‚Å‚Íí“¬•s”\Character‚ğ
-	// ’Êí‰ñ•œ‚Å‚Í•œŠˆ‚³‚¹‚È‚¢B
+	// ç¾ä»•æ§˜ã§ã¯æˆ¦é—˜ä¸èƒ½Characterã‚’
+	// é€šå¸¸å›å¾©ã§ã¯å¾©æ´»ã•ã›ãªã„ã€‚
 	if (IsDead())
 	{
 		return;
@@ -219,7 +222,7 @@ void CharacterStatusComponent::SetMaxAP(
 			0,
 			ap);
 
-	// Character¶¬‚Ì—˜—p‚ğ‘z’èB
+	// Characterç”Ÿæˆæ™‚ã®åˆ©ç”¨ã‚’æƒ³å®šã€‚
 	m_AP =
 		m_MaxAP;
 }
@@ -340,21 +343,21 @@ int CharacterStatusComponent::
 CalculateMoveRange() const
 {
 	//=================================================
-	// Œ»’iŠK
+	// ç¾æ®µéš
 	//=================================================
 	//
-	// AGI‚Í”\—Í’l‚Æ‚µ‚Ä•Û‚·‚é‚ªA
-	// ˆÚ“®‹——£‚Ö’¼Ú•ÏŠ·‚µ‚È‚¢B
+	// AGIã¯èƒ½åŠ›å€¤ã¨ã—ã¦ä¿æŒã™ã‚‹ãŒã€
+	// ç§»å‹•è·é›¢ã¸ç›´æ¥å¤‰æ›ã—ãªã„ã€‚
 	//
-	// «—ˆ“I‚É‚Í‚±‚±‚ÖA
+	// å°†æ¥çš„ã«ã¯ã“ã“ã¸ã€
 	//
-	// EAGI
-	// E‘•”õd—Ê
-	// ESquad•â³
-	// Eó‘ÔˆÙí
-	// EBuff / Debuff
+	// ãƒ»AGI
+	// ãƒ»è£…å‚™é‡é‡
+	// ãƒ»Squadè£œæ­£
+	// ãƒ»çŠ¶æ…‹ç•°å¸¸
+	// ãƒ»Buff / Debuff
 	//
-	// ‚ğ‰Á–¡‚·‚éB
+	// ã‚’åŠ å‘³ã™ã‚‹ã€‚
 	//=================================================
 
 	return

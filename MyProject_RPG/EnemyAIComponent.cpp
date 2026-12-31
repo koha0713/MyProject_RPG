@@ -1,4 +1,5 @@
-#include "EnemyAIComponent.h"
+ï»¿#include "EnemyAIComponent.h"
+#include "SceneSound.h"
 
 #include <cstdlib>
 #include <limits>
@@ -25,7 +26,7 @@ namespace
 {
 	int GridDistance(const GridPosition& a, const GridPosition& b)
 	{
-		// Šù‘¶Œo˜H’Tõ‚Æ“¯‚¶4•ûŒüƒOƒŠƒbƒh‚Ì‹——£B
+		// æ—¢å­˜çµŒè·¯æ¢ç´¢ã¨åŒã˜4æ–¹å‘ã‚°ãƒªãƒƒãƒ‰ã®è·é›¢ã€‚
 		return std::abs(a.X - b.X) + std::abs(a.Y - b.Y);
 	}
 }
@@ -36,7 +37,7 @@ namespace
 
 void EnemyAIComponent::Initialize()
 {
-	// CreateEnemy()‚ÅŠm’è‚µ‚½oŒ»ƒ}ƒX‚ğ“ê’£‚è‚Ì’†S‚É‚·‚éB
+	// CreateEnemy()ã§ç¢ºå®šã—ãŸå‡ºç¾ãƒã‚¹ã‚’ç¸„å¼µã‚Šã®ä¸­å¿ƒã«ã™ã‚‹ã€‚
 	if (auto* owner = GetOwner())
 	{
 		if (const auto* grid = owner->GetComponent<GridPositionComponent>())
@@ -55,7 +56,7 @@ void EnemyAIComponent::Initialize()
 
 void EnemyAIComponent::Finalize()
 {
-	// ‹L‰¯‚µ‚Ä‚¢‚é‘ÎÛÀ•W‚ğ”jŠü‚·‚éB
+	// è¨˜æ†¶ã—ã¦ã„ã‚‹å¯¾è±¡åº§æ¨™ã‚’ç ´æ£„ã™ã‚‹ã€‚
 	m_HasLastKnownTarget = false;
 }
 
@@ -69,7 +70,7 @@ void EnemyAIComponent::Update(uint64_t delta)
 	{
 		if (owner && m_ActionState == EnemyActionState::Moving)
 		{
-			// ˆÚ“®“r’†‚Å€–S‚µ‚½ê‡‚ÍAÅŒã‚ÉŠm’è‚µ‚½ƒ}ƒX‚Ö–ß‚·B
+			// ç§»å‹•é€”ä¸­ã§æ­»äº¡ã—ãŸå ´åˆã¯ã€æœ€å¾Œã«ç¢ºå®šã—ãŸãƒã‚¹ã¸æˆ»ã™ã€‚
 			auto* grid = owner->GetComponent<GridPositionComponent>();
 			auto* transform = owner->GetComponent<TransformComponent>();
 			if (grid && grid->GetGridMap() && transform)
@@ -88,7 +89,7 @@ void EnemyAIComponent::Update(uint64_t delta)
 	const auto* animation = owner->GetComponent<CharacterAnimationComponent>();
 	if (animation && animation->IsHitReacting())
 	{
-		// ”í’e‰‰o’†‚ÍˆÚ“®•âŠÔ‚ğˆê’â~‚·‚éB
+		// è¢«å¼¾æ¼”å‡ºä¸­ã¯ç§»å‹•è£œé–“ã‚’ä¸€æ™‚åœæ­¢ã™ã‚‹ã€‚
 		return;
 	}
 
@@ -135,7 +136,7 @@ bool EnemyAIComponent::Act()
 
 void EnemyAIComponent::ResetAction()
 {
-	// ƒ^[ƒ““à‚Ìis‚¾‚¯‚ğƒŠƒZƒbƒg‚µA‘{õE‹AŠÒ‚Ì‹L‰¯‚ÍˆÛ‚·‚éB
+	// ã‚¿ãƒ¼ãƒ³å†…ã®é€²è¡Œã ã‘ã‚’ãƒªã‚»ãƒƒãƒˆã—ã€æœç´¢ãƒ»å¸°é‚„ã®è¨˜æ†¶ã¯ç¶­æŒã™ã‚‹ã€‚
 	m_ActionState = EnemyActionState::Ready;
 	m_RemainingMovePoints = 0;
 }
@@ -156,7 +157,7 @@ bool EnemyAIComponent::IsAdjacent(GameObject* target) const
         return false;
     }
 
-    // Œ»İ‚Íƒ}ƒ“ƒnƒbƒ^ƒ“‹——£B•W€’l1‚Åã‰º¶‰E‚ªUŒ‚”ÍˆÍB
+    // ç¾åœ¨ã¯ãƒãƒ³ãƒãƒƒã‚¿ãƒ³è·é›¢ã€‚æ¨™æº–å€¤1ã§ä¸Šä¸‹å·¦å³ãŒæ”»æ’ƒç¯„å›²ã€‚
     const int distance = GridDistance(
         selfGrid->GetGridPosition(), targetGrid->GetGridPosition());
     return distance > 0 && distance <= m_Parameter.AttackRange;
@@ -230,7 +231,7 @@ bool EnemyAIComponent::TryAttack(
 		playerGrid->GetGridPosition();
 
 	//=================================================
-	// Player•ûŒü‚ğŒü‚­
+	// Playeræ–¹å‘ã‚’å‘ã
 	//=================================================
 
 	auto* transform =
@@ -259,14 +260,14 @@ bool EnemyAIComponent::TryAttack(
 			ChangeState(
 				CharacterAnimationState::Attack);
 
-		// AnimationI—¹‘Ò‚¿‚ÖB
+		// Animationçµ‚äº†å¾…ã¡ã¸ã€‚
 		m_ActionState =
 			EnemyActionState::Attacking;
 	}
 	else
 	{
-		// Animation‚ª–³‚¢ê‡‚Í
-		// ‘¦À‚És“®I—¹ˆµ‚¢B
+		// AnimationãŒç„¡ã„å ´åˆã¯
+		// å³åº§ã«è¡Œå‹•çµ‚äº†æ‰±ã„ã€‚
 		m_ActionState =
 			EnemyActionState::Finished;
 	}
@@ -275,11 +276,11 @@ bool EnemyAIComponent::TryAttack(
 	// Damage Effect
 	//=================================================
 	//
-	// Damage“K—p‚ÍEffectSystem‚Ö“ˆê‚·‚éB
+	// Damageé©ç”¨ã¯EffectSystemã¸çµ±ä¸€ã™ã‚‹ã€‚
 	//
-	// Œ»’iŠK‚Å‚ÍDamage’l‚Æ‚µ‚Ä
+	// ç¾æ®µéšã§ã¯Damageå€¤ã¨ã—ã¦
 	// CharacterStatusComponent::GetAttackPower()
-	// ‚ğg—p‚·‚éB
+	// ã‚’ä½¿ç”¨ã™ã‚‹ã€‚
 	//=================================================
 
 	GridMap* gridMap =
@@ -329,6 +330,8 @@ bool EnemyAIComponent::TryAttack(
 		return false;
 	}
 
+	SceneSound::Play(SceneSound::EnemyAttack);
+
 	char buffer[128]{};
 
 	sprintf_s(
@@ -358,7 +361,7 @@ GameObject* EnemyAIComponent::FindVisibleHostile() const
 	GameObject* nearest = nullptr;
 	int bestDistance = m_Parameter.VisionRange + 1;
 
-	// ƒ}ƒbƒv‘S‘Ì‚Å‚Í‚È‚­A“G©g‚Ì‹ŠE“à‚Ìè—Lƒ}ƒX‚¾‚¯‚ğ’²‚×‚éB
+	// ãƒãƒƒãƒ—å…¨ä½“ã§ã¯ãªãã€æ•µè‡ªèº«ã®è¦–ç•Œå†…ã®å æœ‰ãƒã‚¹ã ã‘ã‚’èª¿ã¹ã‚‹ã€‚
 	for (int y = -m_Parameter.VisionRange; y <= m_Parameter.VisionRange; ++y)
 	{
 		for (int x = -m_Parameter.VisionRange; x <= m_Parameter.VisionRange; ++x)
@@ -407,7 +410,7 @@ bool EnemyAIComponent::TryMoveToward(
 	const auto current = grid->GetGridPosition();
 	std::vector<GridPosition> bestPath;
 
-	// ’ÇÕ‚Í“G‘Î‘ÎÛ‚Ìè—Lƒ}ƒX‚Å‚Í‚È‚­AUŒ‚‰Â”\‚È‹ó‚«ƒ}ƒX‚ğƒS[ƒ‹‚É‚·‚éB
+	// è¿½è·¡æ™‚ã¯æ•µå¯¾å¯¾è±¡ã®å æœ‰ãƒã‚¹ã§ã¯ãªãã€æ”»æ’ƒå¯èƒ½ãªç©ºããƒã‚¹ã‚’ã‚´ãƒ¼ãƒ«ã«ã™ã‚‹ã€‚
 	for (int y = -stopRange; y <= stopRange; ++y)
 	{
 		for (int x = -stopRange; x <= stopRange; ++x)
@@ -426,7 +429,7 @@ bool EnemyAIComponent::TryMoveToward(
 				continue;
 			}
 
-			// ’ÇÕE‘{õ‚Å‚ÍŒo˜H‘S‘Ì‚ğ“ê’£‚è’†S‚©‚ç‚ÌŒÀŠE“à‚Éû‚ß‚éB
+			// è¿½è·¡ãƒ»æœç´¢ã§ã¯çµŒè·¯å…¨ä½“ã‚’ç¸„å¼µã‚Šä¸­å¿ƒã‹ã‚‰ã®é™ç•Œå†…ã«åã‚ã‚‹ã€‚
 			if (leash >= 0 && std::any_of(path.begin(), path.end(),
 				[this, leash](const GridPosition& cell)
 				{
@@ -458,7 +461,7 @@ bool EnemyAIComponent::TryPatrolStep()
 	};
 	const auto current = grid->GetGridPosition();
 
-	// Œ»İ‚Ì•ûŒü‚ğ—Dæ‚µA•Ç‚â“ê’£‚è‚Ì’[‚Å‚Í•Ê•ûŒü‚ğ‚·B
+	// ç¾åœ¨ã®æ–¹å‘ã‚’å„ªå…ˆã—ã€å£ã‚„ç¸„å¼µã‚Šã®ç«¯ã§ã¯åˆ¥æ–¹å‘ã‚’è©¦ã™ã€‚
 	for (int i = 0; i < 4; ++i)
 	{
 		const int index = (m_PatrolDirection + i) % 4;
@@ -499,7 +502,7 @@ void EnemyAIComponent::ContinueAction()
 
 	if (!m_Returning)
 	{
-		// ƒ^[ƒ“ŠJn‚Æ1ƒ}ƒX“’…‚ÉÄõ“G‚·‚éB
+		// ã‚¿ãƒ¼ãƒ³é–‹å§‹æ™‚ã¨1ãƒã‚¹åˆ°ç€æ™‚ã«å†ç´¢æ•µã™ã‚‹ã€‚
 		if (auto* target = FindVisibleHostile())
 		{
 			const auto* targetGrid = target->GetComponent<GridPositionComponent>();
@@ -531,7 +534,7 @@ void EnemyAIComponent::ContinueAction()
 					return;
 				}
 
-				// Œ©‚¦‚Ä‚¢‚é‚ªŒo˜H‚ª‚È‚¢B‚±‚Ìƒ^[ƒ“‚Í‹AŠÒ‚Öi‚ŞB
+				// è¦‹ãˆã¦ã„ã‚‹ãŒçµŒè·¯ãŒãªã„ã€‚ã“ã®ã‚¿ãƒ¼ãƒ³ã¯å¸°é‚„ã¸é€²ã‚€ã€‚
 				m_HasLastKnownTarget = false;
 				m_Returning = true;
 			}
@@ -555,7 +558,7 @@ void EnemyAIComponent::ContinueAction()
 			}
 		}
 
-		// ÅŒã‚ÉŒ©‚½’n“_‚ÅŒ©‚Â‚©‚ç‚È‚¢A‚Ü‚½‚Í‚»‚±‚Ü‚Åi‚ß‚È‚¢B
+		// æœ€å¾Œã«è¦‹ãŸåœ°ç‚¹ã§è¦‹ã¤ã‹ã‚‰ãªã„ã€ã¾ãŸã¯ãã“ã¾ã§é€²ã‚ãªã„ã€‚
 		m_HasLastKnownTarget = false;
 		m_Returning = true;
 	}
@@ -581,7 +584,7 @@ void EnemyAIComponent::ContinueAction()
 	if (m_Behavior == EnemyAIState::Patrol &&
 		m_ActionState == EnemyActionState::Moving)
 	{
-		// „‰ñ‚Í1•à‚ÅI—¹BŸ‚Ì“Gƒ^[ƒ“‚Å‚Íˆê“x‘Ò‹@‚·‚éB
+		// å·¡å›ã¯1æ­©ã§çµ‚äº†ã€‚æ¬¡ã®æ•µã‚¿ãƒ¼ãƒ³ã§ã¯ä¸€åº¦å¾…æ©Ÿã™ã‚‹ã€‚
 		m_WaitBeforePatrol = true;
 		FinishTurn();
 		return;
@@ -647,7 +650,7 @@ bool EnemyAIComponent::BeginMove(
 		gridPosition->GetGridPosition();
 
 	//=================================================
-	// ˆÚ“®•ûŒü‚ğŒü‚­
+	// ç§»å‹•æ–¹å‘ã‚’å‘ã
 	//=================================================
 
 	transform->
@@ -656,7 +659,7 @@ bool EnemyAIComponent::BeginMove(
 			nextPosition);
 
 	//=================================================
-	// Move AnimationŠJn
+	// Move Animationé–‹å§‹
 	//=================================================
 
 	auto* animation =
@@ -665,7 +668,7 @@ bool EnemyAIComponent::BeginMove(
 
 	if (animation)
 	{
-		// lŒ^‚Í’ÇÕ‚¾‚¯RunBƒ‚ƒfƒ‹•Ê‚ÌƒNƒŠƒbƒv‚Í¶¬‚Ìİ’è‚ğg‚¤B
+		// äººå‹ã¯è¿½è·¡ã ã‘Runã€‚ãƒ¢ãƒ‡ãƒ«åˆ¥ã®ã‚¯ãƒªãƒƒãƒ—ã¯ç”Ÿæˆæ™‚ã®è¨­å®šã‚’ä½¿ã†ã€‚
 		animation->ChangeState(m_Behavior == EnemyAIState::Chase
 			? CharacterAnimationState::Chase
 			: CharacterAnimationState::Move);
@@ -700,23 +703,23 @@ void EnemyAIComponent::UpdateMovement(uint64_t delta)
 	const Vector3 offset = targetPosition - currentPosition;
 	const float distance = offset.Length();
 
-	// FpsControl‚ª“n‚·delta‚Íƒ}ƒCƒNƒ•bB‘¬“x‚Íƒ[ƒ‹ƒh’PˆÊ/•bB
+	// FpsControlãŒæ¸¡ã™deltaã¯ãƒã‚¤ã‚¯ãƒ­ç§’ã€‚é€Ÿåº¦ã¯ãƒ¯ãƒ¼ãƒ«ãƒ‰å˜ä½/ç§’ã€‚
 	const float deltaSeconds = static_cast<float>(delta) / 1'000'000.0f;
 	const float moveDistance = m_MoveSpeed * deltaSeconds;
 	constexpr float arriveEpsilon = 0.01f;
 
 	if (distance > arriveEpsilon && moveDistance < distance)
 	{
-		// ‚±‚ÌƒtƒŒ[ƒ€‚Å“Í‚©‚È‚¢ê‡‚ÍA“r’†‚Ü‚Åi‚ß‚ÄŸ‚ÌXV‚ğ‘Ò‚ÂB
+		// ã“ã®ãƒ•ãƒ¬ãƒ¼ãƒ ã§å±Šã‹ãªã„å ´åˆã¯ã€é€”ä¸­ã¾ã§é€²ã‚ã¦æ¬¡ã®æ›´æ–°ã‚’å¾…ã¤ã€‚
 		transform->SetPosition(
 			currentPosition + offset * (moveDistance / distance));
 		return;
 	}
 
-	// “’…‚µ‚½ƒtƒŒ[ƒ€‚Åè—Lƒ}ƒX‚ğXV‚·‚éB
+	// åˆ°ç€ã—ãŸãƒ•ãƒ¬ãƒ¼ãƒ ã§å æœ‰ãƒã‚¹ã‚’æ›´æ–°ã™ã‚‹ã€‚
 	if (!gridPosition->SetGridPosition(m_NextGridPosition))
 	{
-		// “’…‘O‚Éƒ}ƒX‚ªÇ‚ª‚ê‚½ê‡‚ÍAÅŒã‚ÉŠm’è‚µ‚½ƒ}ƒX‚Ö–ß‚·B
+		// åˆ°ç€å‰ã«ãƒã‚¹ãŒå¡ãŒã‚ŒãŸå ´åˆã¯ã€æœ€å¾Œã«ç¢ºå®šã—ãŸãƒã‚¹ã¸æˆ»ã™ã€‚
 		transform->SetPosition(
 			gridMap->GridToWorld(gridPosition->GetGridPosition()));
 		FinishTurn();
@@ -733,7 +736,7 @@ void EnemyAIComponent::UpdateMovement(uint64_t delta)
 //=====================================================
 void EnemyAIComponent::DrawDebugUI()
 {
-	// ŒÂ‘Ì•Êƒpƒ‰ƒ[ƒ^‚ÆA‘{õ‚Ég‚Á‚Ä‚¢‚éÀ•W‚ğŠm”F‚·‚éB
+	// å€‹ä½“åˆ¥ãƒ‘ãƒ©ãƒ¡ãƒ¼ã‚¿ã¨ã€æœç´¢ã«ä½¿ã£ã¦ã„ã‚‹åº§æ¨™ã‚’ç¢ºèªã™ã‚‹ã€‚
 	ImGui::Text("Behavior: %d", static_cast<int>(m_Behavior));
 	ImGui::Text("Turn action: %d", static_cast<int>(m_ActionState));
 	ImGui::Text("Home: (%d, %d)", m_Home.X, m_Home.Y);

@@ -1,4 +1,4 @@
-#pragma once
+ï»¿#pragma once
 
 #include <array>
 #include <random>
@@ -33,7 +33,7 @@ public:
     void Draw(uint64_t delta) override;
 
 private:
-    // ”wŒi‚Ì¶¬‚ÆXVB
+    // èƒŒæ™¯ã®ç”Ÿæˆã¨æ›´æ–°ã€‚
     void CreateWorld();
     GameObject* CreateModel(
         const char* name,
@@ -50,19 +50,19 @@ private:
     void UpdateEncounter(float seconds);
     bool CreateDistantScenery();
 
-    // ƒƒjƒ…[‚Ì“ü—Í—Ìˆæ‚Æ•`‰æB
+    // ãƒ¡ãƒ‹ãƒ¥ãƒ¼ã®å…¥åŠ›é ˜åŸŸã¨æç”»ã€‚
     GameObject* CreateButton(const char* name);
     void LayoutButtons();
     void DrawMenu(float opacity);
 
-    // ‘•üEƒ^ƒCƒgƒ‹•¶šEƒTƒuƒ^ƒCƒgƒ‹‚ğ¶¬‚µA•`‰æ‘O‚ÉÀ•W‚ğXV‚·‚éB
+    // è£…é£¾ãƒ»ã‚¿ã‚¤ãƒˆãƒ«æ–‡å­—ãƒ»ã‚µãƒ–ã‚¿ã‚¤ãƒˆãƒ«ã‚’ç”Ÿæˆã—ã€æç”»å‰ã«åº§æ¨™ã‚’æ›´æ–°ã™ã‚‹ã€‚
     void CreateTitleLogo();
     void UpdateTitleLogoLayout(float opacity);
 
     bool CreateUITextures();
     void CreateAudio();
 
-    // ˆÃ“]ŠJnŒã‚Íƒ{ƒ^ƒ““ü—Í‚ğ’â~‚·‚éB
+    // æš—è»¢é–‹å§‹å¾Œã¯ãƒœã‚¿ãƒ³å…¥åŠ›ã‚’åœæ­¢ã™ã‚‹ã€‚
     void BeginTransition(TitleSceneState state);
 
 private:
@@ -74,12 +74,12 @@ private:
 
     CameraComponent* m_Camera = nullptr;
 
-    // ƒ^ƒCƒgƒ‹ê—p‚Ì‰¡’Ç]ƒrƒ…[‚ÆAƒVƒƒƒhƒE‚Ì’†SB
+    // ã‚¿ã‚¤ãƒˆãƒ«å°‚ç”¨ã®æ¨ªè¿½å¾“ãƒ“ãƒ¥ãƒ¼ã¨ã€ã‚·ãƒ£ãƒ‰ã‚¦ã®ä¸­å¿ƒã€‚
     Matrix4x4 m_TitleView{};
     Vector3 m_TitleShadowFocus{};
 
     TerrainRendererComponent* m_Terrain = nullptr;
-    // ƒ[ƒ‹ƒh‰‰o‚Æƒƒjƒ…[‚Ìó‘Ô‚Í“Æ—§‚³‚¹‚éB
+    // ãƒ¯ãƒ¼ãƒ«ãƒ‰æ¼”å‡ºã¨ãƒ¡ãƒ‹ãƒ¥ãƒ¼ã®çŠ¶æ…‹ã¯ç‹¬ç«‹ã•ã›ã‚‹ã€‚
     enum class JourneyPhase
     {
         Walking,
@@ -101,8 +101,8 @@ private:
     Vector3 m_EnemyStop{};
     std::mt19937 m_Random{ std::random_device{}() };
 
-    // 1280~720Šî€BŠe•¶š‚ÌˆÊ’u‚Íƒ^ƒCƒgƒ‹‘S‘Ì‚ÌŒ´“_‚©‚ç‚Ì‘Š‘ÎÀ•WB
-    inline static constexpr wchar_t LogoTitle[] = L"ƒOƒŠƒbƒhEƒAƒhƒxƒ“ƒ`ƒƒ[";
+    // 1280Ã—720åŸºæº–ã€‚å„æ–‡å­—ã®ä½ç½®ã¯ã‚¿ã‚¤ãƒˆãƒ«å…¨ä½“ã®åŸç‚¹ã‹ã‚‰ã®ç›¸å¯¾åº§æ¨™ã€‚
+    inline static constexpr wchar_t LogoTitle[] = L"ã‚°ãƒªãƒƒãƒ‰ãƒ»ã‚¢ãƒ‰ãƒ™ãƒ³ãƒãƒ£ãƒ¼";
     inline static constexpr auto LogoLetterCount =
         sizeof(LogoTitle) / sizeof(LogoTitle[0]) - 1;
 
@@ -124,7 +124,7 @@ private:
     Vector2 m_LogoSubtitlePosition{ 90.0f, 245.0f };
     float m_LogoSubtitleSize = 19.0f;
 
-    // U•‚ÍŠî€‰æ–Êã‚ÌpxB‘¬“x‚Í1•b‚ ‚½‚è‚Ìƒ‰ƒWƒAƒ“B
+    // æŒ¯å¹…ã¯åŸºæº–ç”»é¢ä¸Šã®pxã€‚é€Ÿåº¦ã¯1ç§’ã‚ãŸã‚Šã®ãƒ©ã‚¸ã‚¢ãƒ³ã€‚
     float m_LogoBobAmplitude = 1.8f;
     float m_LogoBobSpeed = 2.0f;
     float m_LogoBobPhaseStep = 0.32f;
@@ -136,14 +136,14 @@ private:
     GameObject* m_HoveredButton = nullptr;
 
     AudioSourceComponent* m_Bgm = nullptr;
-    AudioSourceComponent* m_MenuSound = nullptr;
+
 
     Microsoft::WRL::ComPtr<ID3D11ShaderResourceView> m_SolidTexture;
     Microsoft::WRL::ComPtr<ID3D11ShaderResourceView> m_LeftGradient;
-    // ƒ^ƒCƒgƒ‹—p‚Ì—[‹óB
+    // ã‚¿ã‚¤ãƒˆãƒ«ç”¨ã®å¤•ç©ºã€‚
     Microsoft::WRL::ComPtr<ID3D11ShaderResourceView> m_SkyGradient;
 
-    // ‰œ‚©‚ç‡‚ÉA‰“‚¢RE‹u‚ÆéEè‘O‚Ì–Ø—§B
+    // å¥¥ã‹ã‚‰é †ã«ã€é ã„å±±ãƒ»ä¸˜ã¨åŸãƒ»æ‰‹å‰ã®æœ¨ç«‹ã€‚
     std::array<Microsoft::WRL::ComPtr<ID3D11ShaderResourceView>, 3>
         m_DistantSceneryLayers;
 
@@ -153,3 +153,4 @@ private:
 };
 
 REGISTER_CLASS(TitleScene)
+

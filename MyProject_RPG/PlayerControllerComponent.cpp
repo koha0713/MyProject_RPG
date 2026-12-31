@@ -1,4 +1,4 @@
-#include "PlayerControllerComponent.h"
+ï»¿#include "PlayerControllerComponent.h"
 
 #include <cstdlib>
 
@@ -8,6 +8,7 @@
 #include "GridPositionComponent.h"
 
 #include "CharacterStatusComponent.h"
+#include "CharaSoundComponent.h"
 #include "CharacterAnimationComponent.h"
 #include "TransformComponent.h"
 
@@ -85,7 +86,7 @@ void PlayerControllerComponent::Update(
 		return;
 	}
 
-	// Player PhaseˆÈŠO‚Å‚ÍPlayer Action‚ği‚ß‚È‚¢B
+	// Player Phaseä»¥å¤–ã§ã¯Player Actionã‚’é€²ã‚ãªã„ã€‚
 	if (!m_TurnManager->
 		IsPlayerTurn())
 	{
@@ -93,7 +94,7 @@ void PlayerControllerComponent::Update(
 	}
 
 	//=================================================
-	// PlayerTurnŠJnŒŸo
+	// PlayerTurné–‹å§‹æ¤œå‡º
 	//=================================================
 
 	const uint64_t currentTurn =
@@ -129,6 +130,12 @@ void PlayerControllerComponent::Update(
 		UpdateMovement(
 			delta);
 
+		// ç§»å‹•å®Œäº†ãƒ»ä¸­æ–­ã§è¶³éŸ³ã®ãƒ«ãƒ¼ãƒ—ã‚’é–‰ã˜ã‚‹ã€‚
+		if (m_ActionState != PlayerActionState::Moving)
+		{
+			if (auto* sound = GetOwner()->GetComponent<CharaSoundComponent>())
+				sound->Stop();
+		}
 		return;
 	}
 
@@ -148,10 +155,10 @@ void PlayerControllerComponent::Update(
 	// Idle
 	//=================================================
 	//
-	// AP‚ª0‚Å‚àController©g‚Í
-	// Turn‚ğI—¹‚³‚¹‚È‚¢B
+	// APãŒ0ã§ã‚‚Controllerè‡ªèº«ã¯
+	// Turnã‚’çµ‚äº†ã•ã›ãªã„ã€‚
 	//
-	// Player PhaseI—¹”»’f‚ÍFieldScene‚ªs‚¤B
+	// Player Phaseçµ‚äº†åˆ¤æ–­ã¯FieldSceneãŒè¡Œã†ã€‚
 	//=================================================
 }
 
@@ -253,7 +260,7 @@ bool PlayerControllerComponent::RequestUnitAction(
 	{
 	case PlayerActionType::NormalAttack:
 	{
-		// Šù‘¶‚Ì’ÊíUŒ‚ˆ—‚ğÄ—˜—p‚·‚éB
+		// æ—¢å­˜ã®é€šå¸¸æ”»æ’ƒå‡¦ç†ã‚’å†åˆ©ç”¨ã™ã‚‹ã€‚
 		return RequestAttack(
 			target);
 	}
@@ -286,7 +293,7 @@ bool PlayerControllerComponent::RequestGridAction(
 	{
 	case PlayerActionType::Move:
 	{
-		// Šù‘¶Moveˆ—‚ğ—˜—pB
+		// æ—¢å­˜Moveå‡¦ç†ã‚’åˆ©ç”¨ã€‚
 		return RequestMoveTo(
 			target);
 	}
@@ -296,7 +303,7 @@ bool PlayerControllerComponent::RequestGridAction(
 	case PlayerActionType::Ultimate:
 	{
 		// Fireball / IceWall /
-		// ShadowStep“™‚ğŒã‚ÅÀ‘•‚·‚éB
+		// ShadowStepç­‰ã‚’å¾Œã§å®Ÿè£…ã™ã‚‹ã€‚
 		OutputDebugStringA(
 			"[PlayerController] "
 			"Grid Skill is not implemented yet.\n");
@@ -532,7 +539,7 @@ ExecuteDirectionSkill(
 	}
 
 	//=================================================
-	// Actiong—p‰Â”\Šm”F
+	// Actionä½¿ç”¨å¯èƒ½ç¢ºèª
 	//=================================================
 
 	if (!playerAction->
@@ -612,10 +619,10 @@ ExecuteDirectionSkill(
 	// Effect
 	//=================================================
 	//
-	// ‘ÎÛ‚ª‘¶İ‚µ‚È‚­‚Ä‚àSkill©‘Ì‚Í¬—§‚³‚¹‚éB
+	// å¯¾è±¡ãŒå­˜åœ¨ã—ãªãã¦ã‚‚Skillè‡ªä½“ã¯æˆç«‹ã•ã›ã‚‹ã€‚
 	//
-	// ‚±‚ê‚É‚æ‚èDirection Skill‚Í
-	// u•ûŒü‚ğ‘I‘ğ‚µ‚Ä‹óU‚è‚·‚év‚±‚Æ‚à‰Â”\B
+	// ã“ã‚Œã«ã‚ˆã‚ŠDirection Skillã¯
+	// ã€Œæ–¹å‘ã‚’é¸æŠã—ã¦ç©ºæŒ¯ã‚Šã™ã‚‹ã€ã“ã¨ã‚‚å¯èƒ½ã€‚
 	//=================================================
 
 	ApplyActionEffectsToPattern(
@@ -692,11 +699,11 @@ ExecuteSelfSkill(
 	// Pattern Effect
 	//=================================================
 	//
-	// Self Skill‚Í•ûŒü‰ñ“]•s—v‚È‚Ì‚Å
-	// North‚ğŠî€•ûŒü‚Æ‚µ‚Ä“n‚·B
+	// Self Skillã¯æ–¹å‘å›è»¢ä¸è¦ãªã®ã§
+	// Northã‚’åŸºæº–æ–¹å‘ã¨ã—ã¦æ¸¡ã™ã€‚
 	//
-	// Square“™‚ÌRotateWithFacing=false Pattern‚È‚ç
-	// Œ‹‰Ê‚Í•ûŒü‚ÉˆË‘¶‚µ‚È‚¢B
+	// Squareç­‰ã®RotateWithFacing=false Patternãªã‚‰
+	// çµæœã¯æ–¹å‘ã«ä¾å­˜ã—ãªã„ã€‚
 	//=================================================
 
 	const bool applied =
@@ -707,8 +714,8 @@ ExecuteSelfSkill(
 
 	if (!applied)
 	{
-		// üˆÍ‚ÉEnemy‚ª‚¢‚È‚¯‚ê‚Î
-		// Ultimate‚ğÁ”ï‚µ‚È‚¢B
+		// å‘¨å›²ã«EnemyãŒã„ãªã‘ã‚Œã°
+		// Ultimateã‚’æ¶ˆè²»ã—ãªã„ã€‚
 		return false;
 	}
 
@@ -788,10 +795,10 @@ PlayerControllerComponent::BuildRuntimeEffect(
 	// Damage Calculation
 	//=================================================
 	//
-	// Œ»’iŠK‚Å‚Í
-	// AttackPower ~ Skill”{—¦B
+	// ç¾æ®µéšã§ã¯
+	// AttackPower Ã— Skillå€ç‡ã€‚
 	//
-	// «—ˆ‚ÍBattleCalculator‚ÖˆÚs‚·‚éB
+	// å°†æ¥ã¯BattleCalculatorã¸ç§»è¡Œã™ã‚‹ã€‚
 	//=================================================
 
 	const float calculatedPower =
@@ -803,7 +810,7 @@ PlayerControllerComponent::BuildRuntimeEffect(
 		static_cast<int>(
 			calculatedPower);
 
-	// Å’á1Damage‚ğ•ÛØB
+	// æœ€ä½1Damageã‚’ä¿è¨¼ã€‚
 	if (runtimeEffect.Power <= 0)
 	{
 		runtimeEffect.Power =
@@ -857,16 +864,16 @@ ApplyActionEffectsToTarget(
 		false;
 
 	//=================================================
-	// Effect‡‚É“K—p
+	// Effecté †ã«é©ç”¨
 	//=================================================
 	//
-	// Shield Bash‚È‚ç
+	// Shield Bashãªã‚‰
 	//
 	// Damage
-	// «
+	// â†“
 	// Knockback
 	//
-	// ‚Ì‡”Ô‚É‚È‚éB
+	// ã®é †ç•ªã«ãªã‚‹ã€‚
 	//=================================================
 
 	for (const EffectDefinition& effectDefinition :
@@ -932,7 +939,7 @@ ApplyActionEffectsToPattern(
 	}
 
 	//=================================================
-	// Pattern“WŠJ
+	// Patternå±•é–‹
 	//=================================================
 
 	const auto offsets =
@@ -967,7 +974,7 @@ ApplyActionEffectsToPattern(
 			GetOccupant(
 				targetPosition);
 
-		// ‹óƒ}ƒX‚ÍEffect“K—p‘ÎÛ‚Å‚Í‚È‚¢B
+		// ç©ºãƒã‚¹ã¯Effecté©ç”¨å¯¾è±¡ã§ã¯ãªã„ã€‚
 		if (!target ||
 			target->IsDestroy())
 		{
@@ -975,7 +982,7 @@ ApplyActionEffectsToPattern(
 		}
 
 		//=============================================
-		// ‘SEffect“K—p
+		// å…¨Effecté©ç”¨
 		//=============================================
 
 		for (const EffectDefinition& effectDefinition :
@@ -1018,12 +1025,23 @@ BeginSkillAnimation(
 		return;
 	}
 
+	if (auto* sound = owner->GetComponent<CharaSoundComponent>())
+	{
+		switch (type)
+		{
+		case PlayerActionType::Skill1: sound->Play(CharaSoundType::Skill_1); break;
+		case PlayerActionType::Skill2: sound->Play(CharaSoundType::Skill_2); break;
+		case PlayerActionType::Ultimate: sound->Play(CharaSoundType::Ultimate); break;
+		default: break;
+		}
+	}
+
 	//=================================================
-	// Animation–¢İ’è
+	// Animationæœªè¨­å®š
 	//=================================================
 	//
-	// AnimationID::None‚È‚ç
-	// Skill Animation‘Ò‚¿‚Ís‚í‚È‚¢B
+	// AnimationID::Noneãªã‚‰
+	// Skill Animationå¾…ã¡ã¯è¡Œã‚ãªã„ã€‚
 	//=================================================
 
 	if (definition.Animation ==
@@ -1048,7 +1066,7 @@ BeginSkillAnimation(
 	}
 
 	//=================================================
-	// Custom AnimationÄ¶
+	// Custom Animationå†ç”Ÿ
 	//=================================================
 
 	characterAnimation->
@@ -1104,7 +1122,7 @@ UpdateSkillAnimation()
 	}
 
 	//=================================================
-	// AnimationI—¹‘Ò‚¿
+	// Animationçµ‚äº†å¾…ã¡
 	//=================================================
 
 	if (!characterAnimation->
@@ -1114,7 +1132,7 @@ UpdateSkillAnimation()
 	}
 
 	//=================================================
-	// Idle•œ‹A
+	// Idleå¾©å¸°
 	//=================================================
 
 	characterAnimation->
@@ -1208,8 +1226,8 @@ void PlayerControllerComponent::BeginPlayerTurn()
 void PlayerControllerComponent::StartPlayerTurn(
 	uint64_t turnCount)
 {
-	// FieldScene‚©‚ç–¾¦“I‚ÉŒÄ‚Î‚ê‚½ê‡A
-	// Update()“à‚Å“¯‚¶Turn‚ğ“ñd‰Šú‰»‚µ‚È‚¢‚æ‚¤‹L˜^B
+	// FieldSceneã‹ã‚‰æ˜ç¤ºçš„ã«å‘¼ã°ã‚ŒãŸå ´åˆã€
+	// Update()å†…ã§åŒã˜Turnã‚’äºŒé‡åˆæœŸåŒ–ã—ãªã„ã‚ˆã†è¨˜éŒ²ã€‚
 	m_LastTurnCount =
 		turnCount;
 
@@ -1221,7 +1239,7 @@ void PlayerControllerComponent::StartPlayerTurn(
 //=====================================================
 bool PlayerControllerComponent::RequestMove(const GridPosition& direction)
 {
-	// ŠÈˆÕˆÚ“®‚Íã‰º¶‰E‚Ì1ƒ}ƒX‚¾‚¯ó‚¯•t‚¯‚éB
+	// ç°¡æ˜“ç§»å‹•ã¯ä¸Šä¸‹å·¦å³ã®1ãƒã‚¹ã ã‘å—ã‘ä»˜ã‘ã‚‹ã€‚
 	const bool horizontal =
 		(direction.X == 1 || direction.X == -1) && direction.Y == 0;
 	const bool vertical =
@@ -1277,7 +1295,7 @@ bool PlayerControllerComponent::TryBuildMovePlan(
 		return false;
 	}
 
-	// Šù‘¶A*‚ª•Ô‚µ‚½Œo˜H‚ğg‚¤Bæ“ª‚ÌŒ»İ’n‚Í•à”‚ÉŠÜ‚ß‚È‚¢B
+	// æ—¢å­˜A*ãŒè¿”ã—ãŸçµŒè·¯ã‚’ä½¿ã†ã€‚å…ˆé ­ã®ç¾åœ¨åœ°ã¯æ­©æ•°ã«å«ã‚ãªã„ã€‚
 	auto path = GridPathFinder::FindPath(*gridMap, start, destination);
 	if (path.size() <= 1)
 	{
@@ -1294,7 +1312,7 @@ bool PlayerControllerComponent::TryBuildMovePlan(
 		playerAction->GetActionDefinition(PlayerActionType::Move);
 	PlayerActionCost cost = definition.Cost;
 
-	// A*‚ÌŒo˜H‘S‘Ì‚ğ‡Œv‚µ‚Ä‚©‚ç®”AP‚ÖØ‚èã‚°‚éB
+	// A*ã®çµŒè·¯å…¨ä½“ã‚’åˆè¨ˆã—ã¦ã‹ã‚‰æ•´æ•°APã¸åˆ‡ã‚Šä¸Šã’ã‚‹ã€‚
 	const int unitsPerStep = MoveAP::GetUnitsPerStep(definition.Mobility);
 	const auto totalUnits = static_cast<std::int64_t>(steps) * unitsPerStep;
 
@@ -1318,7 +1336,7 @@ bool PlayerControllerComponent::TryGetMovePreviewAP(
 		return false;
 	}
 
-	// UI‚Ö‚ÍŒvZŒ‹‰Ê‚¾‚¯‚ğ“n‚·B
+	// UIã¸ã¯è¨ˆç®—çµæœã ã‘ã‚’æ¸¡ã™ã€‚
 	outAP = plan.Cost.AP;
 	return true;
 }
@@ -1329,7 +1347,7 @@ bool PlayerControllerComponent::RequestMoveTo(
 	auto* playerAction = GetPlayerAction();
 	MovePlan plan;
 
-	// ƒNƒŠƒbƒN‚Ì”Õ–Ê‚©‚çŒv‰æ‚ğì‚èAŠJn‚Å‚«‚½ê‡‚É‚¾‚¯x•¥‚¤B
+	// ã‚¯ãƒªãƒƒã‚¯æ™‚ã®ç›¤é¢ã‹ã‚‰è¨ˆç”»ã‚’ä½œã‚Šã€é–‹å§‹ã§ããŸå ´åˆã«ã ã‘æ”¯æ‰•ã†ã€‚
 	if (!playerAction || !TryBuildMovePlan(destination, plan) ||
 		!BeginMove(plan.Path))
 	{
@@ -1338,10 +1356,12 @@ bool PlayerControllerComponent::RequestMoveTo(
 
 	if (playerAction->ConsumeCost(plan.Cost))
 	{
+		if (auto* sound = GetOwner()->GetComponent<CharaSoundComponent>())
+			sound->Play(CharaSoundType::Move);
 		return true;
 	}
 
-	// x•¥‚¢‚É¸”s‚µ‚½ê‡‚ÍAˆÚ“®ŠJn‚ğæ‚èÁ‚·B
+	// æ”¯æ‰•ã„ã«å¤±æ•—ã—ãŸå ´åˆã¯ã€ç§»å‹•é–‹å§‹ã‚’å–ã‚Šæ¶ˆã™ã€‚
 	m_MovePath.clear();
 	m_MovePathIndex = 0;
 	m_ActionState = PlayerActionState::Idle;
@@ -1440,8 +1460,8 @@ bool PlayerControllerComponent::RequestAttack()
 	// Targetable Cells
 	//=================================================
 	//
-	// Pattern / LOS / Wall / UnitÕ•Á‚ğ
-	// TargetingSystem‚ÖˆêŒ³‰»‚·‚éB
+	// Pattern / LOS / Wall / Unité®è”½ã‚’
+	// TargetingSystemã¸ä¸€å…ƒåŒ–ã™ã‚‹ã€‚
 	//=================================================
 
 	const auto targetableCells =
@@ -1454,14 +1474,14 @@ bool PlayerControllerComponent::RequestAttack()
 			definition.Targeting);
 
 	//=================================================
-	// EnemyŒŸõ
+	// Enemyæ¤œç´¢
 	//=================================================
 	//
-	// Œ»’iŠK‚Å‚ÍTargetPattern“à‚Ì‡˜‚Å
-	// Å‰‚ÉŒ©‚Â‚©‚Á‚½Enemy‚ğ©“®Target‚É‚·‚éB
+	// ç¾æ®µéšã§ã¯TargetPatternå†…ã®é †åºã§
+	// æœ€åˆã«è¦‹ã¤ã‹ã£ãŸEnemyã‚’è‡ªå‹•Targetã«ã™ã‚‹ã€‚
 	//
-	// «—ˆ“I‚ÉAutoTarget‚ª•K—v‚È‚ç
-	// ‹——£EHPE‹ºˆĞ“x‚È‚Ç‚ÅScore‰»‰Â”\B
+	// å°†æ¥çš„ã«AutoTargetãŒå¿…è¦ãªã‚‰
+	// è·é›¢ãƒ»HPãƒ»è„…å¨åº¦ãªã©ã§ScoreåŒ–å¯èƒ½ã€‚
 	//=================================================
 
 	for (const GridPosition& targetPosition :
@@ -1577,7 +1597,7 @@ bool PlayerControllerComponent::RequestAttack(
 	}
 
 	//=================================================
-	// CostŠm”F
+	// Costç¢ºèª
 	//=================================================
 
 	if (!playerAction->
@@ -1646,8 +1666,8 @@ bool PlayerControllerComponent::RequestAttack(
 	// Targeting
 	//=================================================
 	//
-	// Range / Pattern / LOS / Wall / UnitÕ•Á‚ğ
-	// TargetingSystem‚ÖˆêŒ³‰»‚·‚éB
+	// Range / Pattern / LOS / Wall / Unité®è”½ã‚’
+	// TargetingSystemã¸ä¸€å…ƒåŒ–ã™ã‚‹ã€‚
 	//=================================================
 
 	const bool targetable =
@@ -1706,8 +1726,8 @@ bool PlayerControllerComponent::RequestAttack(
 	// Cost Consume
 	//=================================================
 	//
-	// Target / Range / AttackŠJn‚ª‘S‚Ä¬Œ÷‚µ‚Ä‚©‚ç
-	// AP / MP‚ğÁ”ï‚·‚éB
+	// Target / Range / Attacké–‹å§‹ãŒå…¨ã¦æˆåŠŸã—ã¦ã‹ã‚‰
+	// AP / MPã‚’æ¶ˆè²»ã™ã‚‹ã€‚
 	//=================================================
 
 	if (!playerAction->
@@ -1718,11 +1738,11 @@ bool PlayerControllerComponent::RequestAttack(
 			"[PlayerController] "
 			"Attack Cost consumption failed.\n");
 
-		// BeginNormalAttackŒã‚È‚Ì‚Å–{—ˆ‚Í
-		// CancelAttack API‚ª—~‚µ‚¢B
+		// BeginNormalAttackå¾Œãªã®ã§æœ¬æ¥ã¯
+		// CancelAttack APIãŒæ¬²ã—ã„ã€‚
 		//
-		// ‚½‚¾‚µ“¯ˆêFrame‚ÅCanUseActionŠm”FÏ‚İ‚Ì‚½‚ßA
-		// Œ»\‘¢‚Å‚Í’Êí‚±‚±‚É‚Í“’B‚µ‚È‚¢B
+		// ãŸã ã—åŒä¸€Frameã§CanUseActionç¢ºèªæ¸ˆã¿ã®ãŸã‚ã€
+		// ç¾æ§‹é€ ã§ã¯é€šå¸¸ã“ã“ã«ã¯åˆ°é”ã—ãªã„ã€‚
 		return false;
 	}
 
@@ -1738,6 +1758,9 @@ bool PlayerControllerComponent::RequestAttack(
 
 	m_ActionState =
 		PlayerActionState::Attacking;
+
+	if (auto* sound = owner->GetComponent<CharaSoundComponent>())
+		sound->Play(CharaSoundType::Attack);
 
 	OutputDebugStringA(
 		"[PlayerController] "
@@ -1861,7 +1884,7 @@ UpdateClassAttack()
 	}
 
 	//=================================================
-	// AttackI—¹‘Ò‚¿
+	// Attackçµ‚äº†å¾…ã¡
 	//=================================================
 
 	if (!playerClass->
@@ -1923,13 +1946,13 @@ bool PlayerControllerComponent::RequestAction(
 	}
 
 	//=================================================
-	// CostŠm”F
+	// Costç¢ºèª
 	//=================================================
 	//
-	// ‚±‚Ì’iŠK‚Å‚ÍÁ”ï‚µ‚È‚¢B
+	// ã“ã®æ®µéšã§ã¯æ¶ˆè²»ã—ãªã„ã€‚
 	//
-	// TargetŒŸØEActionŠJn‚É¬Œ÷‚µ‚Ä‚©‚ç
-	// ŠeAction‘¤‚ÅCost‚ğÁ”ï‚·‚éB
+	// Targetæ¤œè¨¼ãƒ»Actioné–‹å§‹ã«æˆåŠŸã—ã¦ã‹ã‚‰
+	// å„Actionå´ã§Costã‚’æ¶ˆè²»ã™ã‚‹ã€‚
 	//=================================================
 
 	if (!playerAction->
@@ -2029,7 +2052,7 @@ void PlayerControllerComponent::UpdateMovement(
 	}
 
 	//=================================================
-	// PathI—¹
+	// Pathçµ‚äº†
 	//=================================================
 
 	if (m_MovePathIndex >=
@@ -2101,12 +2124,12 @@ void PlayerControllerComponent::UpdateMovement(
 	if (distance <=
 		ARRIVE_EPSILON)
 	{
-		// À•WŒë·‚ğœ‹‚·‚éB
+		// åº§æ¨™èª¤å·®ã‚’é™¤å»ã™ã‚‹ã€‚
 		transform->SetPosition(
 			targetPosition);
 
 		//=============================================
-		// Grid˜_—ˆÊ’uXV
+		// Gridè«–ç†ä½ç½®æ›´æ–°
 		//=============================================
 
 		if (!gridPosition->
@@ -2128,7 +2151,7 @@ void PlayerControllerComponent::UpdateMovement(
 		++m_MovePathIndex;
 
 		//=============================================
-		// PathI—¹
+		// Pathçµ‚äº†
 		//=============================================
 
 		if (m_MovePathIndex >=
@@ -2152,11 +2175,11 @@ void PlayerControllerComponent::UpdateMovement(
 			}
 
 			//=========================================
-			// ‹ŒMovePointÁ”ï‚Ííœ
+			// æ—§MovePointæ¶ˆè²»ã¯å‰Šé™¤
 			//=========================================
 			//
-			// Move ActionŠJn‚ÉŠù‚É
-			// AP‚ğÁ”ïÏ‚İB
+			// Move Actioné–‹å§‹æ™‚ã«æ—¢ã«
+			// APã‚’æ¶ˆè²»æ¸ˆã¿ã€‚
 			//=========================================
 
 			return;
@@ -2166,13 +2189,13 @@ void PlayerControllerComponent::UpdateMovement(
 	}
 
 	//=================================================
-	// World Position•âŠÔ
+	// World Positionè£œé–“
 	//=================================================
 
 	direction.Normalize();
 
-	// Œ»İ‚ÌŠù‘¶d—l‚ğˆÛ‚µ‚ÄA
-	// delta‚ğƒ~ƒŠ•b‚Æ‚µ‚Äˆµ‚¤B
+	// ç¾åœ¨ã®æ—¢å­˜ä»•æ§˜ã‚’ç¶­æŒã—ã¦ã€
+	// deltaã‚’ãƒŸãƒªç§’ã¨ã—ã¦æ‰±ã†ã€‚
 	const float deltaSeconds =
 		static_cast<float>(
 			delta) /
@@ -2183,7 +2206,7 @@ void PlayerControllerComponent::UpdateMovement(
 		deltaSeconds;
 
 	//=================================================
-	// Overshoot–h~
+	// Overshooté˜²æ­¢
 	//=================================================
 
 	if (moveDistance >=
@@ -2218,7 +2241,7 @@ bool PlayerControllerComponent::BeginMove(
 		return false;
 	}
 
-	// ŠJn’n“_‚µ‚©‚È‚¢Path‚ÍˆÚ“®•s—vB
+	// é–‹å§‹åœ°ç‚¹ã—ã‹ãªã„Pathã¯ç§»å‹•ä¸è¦ã€‚
 	if (path.size() <= 1)
 	{
 		return false;
@@ -2227,7 +2250,7 @@ bool PlayerControllerComponent::BeginMove(
 	m_MovePath =
 		path;
 
-	// index 0‚ÍŒ»İˆÊ’uB
+	// index 0ã¯ç¾åœ¨ä½ç½®ã€‚
 	m_MovePathIndex =
 		1;
 

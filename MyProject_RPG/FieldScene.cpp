@@ -1,4 +1,5 @@
 ﻿#include "FieldScene.h"
+#include "SceneSound.h"
 #include "DebugUI.h"
 #include "FieldSceneUI.h"
 #include "Renderer.h"
@@ -1149,6 +1150,7 @@ void FieldScene::Update(
             }
         }
         SAVE_MANAGER.Save();
+        SceneSound::Play(SceneSound::FieldReturn);
         SceneManager::LoadScene("TownScene", true);
     };
 
@@ -1198,18 +1200,6 @@ void FieldScene::Update(
 				if (playerPosition ==
 					exitPosition)
 				{
-					auto* audioSource =
-						player->
-						GetComponent<
-						AudioSourceComponent>();
-					if (audioSource)
-					{
-						audioSource->SetSoundPath(
-							L"Assets/Sounds/SE/決定ボタンを押す2.wav");
-						audioSource->
-							PlayOneShot(
-								1.0f);
-					}
                     returnToTown();
 					return;
 				}
@@ -1842,6 +1832,7 @@ void FieldScene::EndEnemyTurnSequence()
 	// PlayerTurnへ戻す。
 	m_TurnManager.
 		EndEnemyTurn();
+	SceneSound::Play(SceneSound::PlayerTurn);
 
 	{
 		std::vector<GameObject*> players =
@@ -2094,20 +2085,14 @@ GameObject* FieldScene::CreatePlayer(
 
 	auto* sound =
 		player->AddComponent<CharaSoundComponent>();
-	std::vector<std::wstring> paths = {
-		L"Assets/Sound/SE/決定ボタンを押す2.wav",
-		L"Assets/Sound/SE/Walk.wav",
-		L"Assets/Sound/SE/Battle/剣で斬る2.wav",
-		L"Assets/Sound/SE/Battle/剣で斬る2.wav",
-		L"Assets/Sound/SE/Battle/剣で斬る2.wav",
-		L"Assets/Sound/SE/Battle/剣で斬る2.wav",
-		L"Assets/Sound/SE/Battle/剣で斬る2.wav",
-		L"Assets/Sound/SE/Battle/剣で斬る2.wav",
-		L"Assets/Sound/SE/Battle/剣で斬る2.wav",
-		L"Assets/Sound/SE/Battle/剣で斬る2.wav",
-		L"Assets/Sound/SE/Battle/剣で斬る2.wav",
-		L"Assets/Sound/SE/Battle/剣で斬る2.wav" };
-	sound->SetAllSoundPath(paths);
+	sound->SetAllSoundPath({
+		SceneSound::Resolve(SceneSound::PlayerIdle),
+		SceneSound::Resolve(SceneSound::PlayerWalk),
+		SceneSound::Resolve(SceneSound::PlayerAttack),
+		SceneSound::Resolve(SceneSound::PlayerSkill1),
+		SceneSound::Resolve(SceneSound::PlayerSkill2),
+		SceneSound::Resolve(SceneSound::PlayerUltimate),
+	});
 
 	//=================================================
 	// GridPosition
@@ -2876,6 +2861,7 @@ void FieldScene::EndPlayerPhase()
 	m_SelectedPlayer = nullptr;
 
 	m_TurnManager.EndPlayerTurn();
+	SceneSound::Play(SceneSound::EnemyTurn);
 	BeginEnemyTurnSequence();
 }
 
@@ -3051,6 +3037,7 @@ void FieldScene::UpdateRadialInput(
 		m_RadialHoldThreshold)
 	{
 		OpenRadialMenu();
+		SceneSound::Play(SceneSound::FieldRadial);
 	}
 
 	//=================================================
@@ -4206,5 +4193,6 @@ UpdatePlayerVisibility()
 			GetDeviceContext(),
 			m_VisibilityMap);
 }
+
 
 

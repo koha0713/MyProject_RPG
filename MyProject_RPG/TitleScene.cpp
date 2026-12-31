@@ -1,4 +1,5 @@
 ﻿#include "TitleScene.h"
+#include "SceneSound.h"
 #include "SaveManager.h"
 #include "QuestManager.h"
 
@@ -227,7 +228,7 @@ void TitleScene::Finalize()
     m_ExitButton = nullptr;
     m_HoveredButton = nullptr;
     m_Bgm = nullptr;
-    m_MenuSound = nullptr;
+
 }
 
 GameObject* TitleScene::CreateModel(
@@ -711,7 +712,7 @@ GameObject* TitleScene::CreateButton(const char* name)
     object->SetName(name);
     object->SetTag(Tag::UI);
     object->AddComponent<UIRectComponent>();
-    object->AddComponent<UIButtonComponent>();
+    object->AddComponent<UIButtonComponent>()->SetSoundEnabled(false);
     return object;
 }
 
@@ -905,14 +906,6 @@ void TitleScene::CreateAudio()
     m_Bgm->SetLoop(true);
     m_Bgm->SetVolume(1.0f);
     m_Bgm->SetCategory(SoundCategory::BGM);
-
-    auto* seObject = m_Objects.Create<GameObject>();
-    seObject->SetName("TitleMenuSE");
-    m_MenuSound = seObject->AddComponent<AudioSourceComponent>();
-    m_MenuSound->SetSoundPath(L"Assets/Sound/決定ボタンを押す2.wav");
-    m_MenuSound->Set3D(false);
-    m_MenuSound->SetLoop(false);
-    m_MenuSound->SetCategory(SoundCategory::SE);
 }
 
 void TitleScene::BeginTransition(TitleSceneState state)
@@ -925,10 +918,7 @@ void TitleScene::BeginTransition(TitleSceneState state)
     GetButton(m_ContinueButton)->SetEnabled(false);
     GetButton(m_ExitButton)->SetEnabled(false);
 
-    if (m_MenuSound)
-    {
-        m_MenuSound->PlayOneShot(0.8f);
-    }
+    SceneSound::Play(SceneSound::TitleConfirm, 0.8f);
 }
 
 void TitleScene::Update(uint64_t delta)
@@ -1008,10 +998,8 @@ void TitleScene::Update(uint64_t delta)
     if (hovered != m_HoveredButton)
     {
         m_HoveredButton = hovered;
-        if (hovered && m_MenuSound)
-        {
-            m_MenuSound->PlayOneShot(0.16f);
-        }
+        if (hovered)
+            SceneSound::Play(SceneSound::TitleHover, 0.16f);
     }
 }
 
@@ -1357,4 +1345,5 @@ void TitleScene::Draw(uint64_t delta)
     //            DrawDebugUI();
     //    });
 }
+
 

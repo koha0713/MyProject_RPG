@@ -201,6 +201,9 @@
     <ClInclude Include="SoundManager.h">
       <Filter>ソース ファイル\Manager</Filter>
     </ClInclude>
+    <ClInclude Include="SceneSound.h">
+      <Filter>ソース ファイル\Manager</Filter>
+    </ClInclude>
     <ClInclude Include="SoundData.h">
       <Filter>ソース ファイル\System\Sound</Filter>
     </ClInclude>
@@ -759,4 +762,5 @@
     <None Include="Assets\Data\Quest\DefeatQuest.txt" />
   </ItemGroup>
 </Project>
+
 

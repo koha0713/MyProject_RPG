@@ -1,4 +1,5 @@
 ﻿#include "TownScene.h"
+#include "SceneSound.h"
 
 #include "TownSceneUI.h"
 #include "CharacterPortraitComponent.h"
@@ -199,7 +200,6 @@ struct TownScene::TownDiorama
 	GameObjectManager Objects;
 	CameraComponent* Camera = nullptr;
 	TerrainRendererComponent* Terrain = nullptr;
-	AudioSourceComponent* SelectSound = nullptr;
 	Microsoft::WRL::ComPtr<ID3D11ShaderResourceView> Solid;
 	TownCameraPreset Current{};
 	std::array<GameObject*, 3> Party{};
@@ -226,6 +226,7 @@ struct TownScene::TownDiorama
 	const wchar_t* FacilityMessage = L"";
 	std::wstring QuestFeedback;
 	float QuestFeedbackSeconds = 0.0f;
+	SoundHandle WalkSound{};
 	int Hovered = -1;
 	float Elapsed = 0.0f;
 	float Fade = 0.0f;
@@ -268,13 +269,6 @@ struct TownScene::TownDiorama
 		Camera = cameraObject->AddComponent<CameraComponent>();
 		Camera->SetFieldOfView(49.0f);
 		Camera->SetFarClip(110.0f);
-
-		auto* soundObject = Objects.Create<GameObject>();
-		soundObject->SetName("TownFacilitySE");
-		SelectSound = soundObject->AddComponent<AudioSourceComponent>();
-		SelectSound->SetSoundPath(L"Assets/Sound/決定ボタンを押す2.wav");
-		SelectSound->Set3D(false);
-		SelectSound->SetCategory(SoundCategory::SE);
 
 		// 既存SpriteRendererでボタンと暗転を描くための白ピクセル。
 		const std::uint32_t white = 0xffffffffu;
@@ -597,8 +591,19 @@ struct TownScene::TownDiorama
 		}
 	}
 
+	void StopWalkSound()
+	{
+		if (WalkSound.IsValid())
+		{
+			SOUND_MANAGER.Stop(WalkSound);
+			WalkSound = {};
+		}
+	}
+
 	void StartRoute(bool depart)
 	{
+		StopWalkSound();
+		WalkSound = SceneSound::Play(SceneSound::TownWalk, 0.25f, true);
 		Route.clear();
 		Route.push_back(PartyPositions.front());
 		RouteDistance = 0.0f;
@@ -889,6 +894,7 @@ void TownScene::Finalize()
 {
 	if (m_Diorama)
 	{
+		m_Diorama->StopWalkSound();
 		m_Diorama->Objects.Clear();
 		m_Diorama->VisibleTexture.Finalize();
 		m_Diorama->Grid.Finalize();
@@ -1322,23 +1328,29 @@ void TownScene::UpdateTownOverview()
 	}
 
 	if (hovered != town.Hovered && hovered >= 0)
-		town.SelectSound->PlayOneShot(0.16f);
+		SceneSound::Play(SceneSound::TownHover, 0.16f);
 	town.Hovered = hovered;
 	if (hovered < 0 || !INPUT_MANAGER.IsMousePressed(MouseButton::Left))
 		return;
 
-	town.SelectSound->PlayOneShot(0.7f);
 	town.SelectedLocation = hovered;
 
 	// 同じ施設の入口に到着済みの場合だけ、入場または出発する。
 	if (town.CurrentLocation == hovered)
 	{
 		if (TownShortcuts[hovered].IsGate)
+		{
+			SceneSound::Play(SceneSound::TownDepart);
 			town.StartRoute(true);
+		}
 		else
+		{
+			SceneSound::Play(SceneSound::TownEnter);
 			town.Begin(TownDiorama::Phase::FadeToInterior);
+		}
 		return;
 	}
+	SceneSound::Play(SceneSound::TownDestination);
 	town.StartRoute(false);
 }
 
@@ -1363,10 +1375,12 @@ void TownScene::UpdateTownTransition(float seconds)
 		const bool departing = town.Motion == Phase::WalkingOut;
 		if (town.AdvanceParty(seconds))
 		{
+			town.StopWalkSound();
 			if (!departing)
 			{
 				town.CurrentLocation = town.SelectedLocation;
 				town.FaceEntrance();
+				SceneSound::Play(SceneSound::TownArrive);
 			}
 			town.Begin(departing ? Phase::Departing : Phase::Ready);
 		}
@@ -1609,11 +1623,13 @@ void TownScene::UpdateShop()
 	if (count == 0)
 	{
 		m_Diorama->FacilityMessage = L"売却できる魔物素材がありません。";
+		SceneSound::Play(SceneSound::Rejected);
 		return;
 	}
 	if (count > (TownMaxValue - data.Gold) / MaterialPrice)
 	{
 		m_Diorama->FacilityMessage = L"所持金の上限を超えるため売却できません。";
+		SceneSound::Play(SceneSound::Rejected);
 		return;
 	}
 	auto previous = data;
@@ -1758,6 +1774,7 @@ void TownScene::AcceptSelectedQuest()
 	if (!QUEST_MANAGER.AcceptQuest(*m_SelectedQuest))
 		return;
 	SAVE_MANAGER.Save();
+	SceneSound::Play(SceneSound::QuestAccept);
 
 	OutputDebugStringA(
 		"[Guild] Quest Accepted: ");
@@ -1812,6 +1829,7 @@ bool TownScene::ReportSelectedQuest()
 	SAVE_MANAGER.Save();
 	m_Diorama->QuestFeedback = L"依頼達成　+" + std::to_wstring(credited) + L" G";
 	m_Diorama->QuestFeedbackSeconds = 2.5f;
+	SceneSound::Play(SceneSound::QuestReport);
 
 	OutputDebugStringA(
 		m_SelectedQuest->
@@ -1846,6 +1864,7 @@ void TownScene::UpdateInn()
 	{
 		m_Diorama->FacilityMessage = data.Gold < InnPrice ? L"宿泊には50 G必要です。" :
 			(data.Players.empty() ? L"冒険から戻ると宿泊できます。" : L"日数が上限に達しました。");
+		SceneSound::Play(SceneSound::Rejected);
 		return;
 	}
 
@@ -1887,7 +1906,10 @@ void TownScene::UpdateMarket()
 	if (!town.MarketStoreOpen)
 	{
 		if (action == 0)
+		{
+			SceneSound::Play(SceneSound::UiClick);
 			town.MarketStoreOpen = true;
+		}
 		return;
 	}
 
@@ -1899,6 +1921,7 @@ void TownScene::UpdateMarket()
 		{
 			town.FacilityMessage = data.Gold < PotionBuyPrice ? L"所持金が足りません。" :
 				L"所持数が上限に達しました。";
+			SceneSound::Play(SceneSound::Rejected);
 			return;
 		}
 		++data.Potions;
@@ -1911,6 +1934,7 @@ void TownScene::UpdateMarket()
 		{
 			town.FacilityMessage = data.Potions == 0 ? L"売却できる回復薬がありません。" :
 				L"所持金が上限に達しました。";
+			SceneSound::Play(SceneSound::Rejected);
 			return;
 		}
 		--data.Potions;
@@ -1948,9 +1972,11 @@ bool TownScene::CommitFacilityChange(GameSaveData previous, const wchar_t* messa
 	{
 		SAVE_MANAGER.Data() = std::move(previous);
 		m_Diorama->FacilityMessage = L"保存に失敗したため取引を取り消しました。";
+		SceneSound::Play(SceneSound::Rejected);
 		return false;
 	}
 	m_Diorama->FacilityMessage = message;
+	SceneSound::Play(m_CurrentState == TownSceneState::Inn ? SceneSound::InnRest : SceneSound::Trade);
 	return true;
 }
 
@@ -2064,6 +2090,7 @@ void TownScene::DrawFacilityContent(bool textPass)
 		FontRenderer::DrawText(town.FacilityMessage, 17.0f * scale, FacilityPoint(420, 461),
 			FacilityPoint(460, 42), textColor);
 }
+
 
 
 

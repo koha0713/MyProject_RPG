@@ -1,4 +1,5 @@
-#include "UIButtonComponent.h"
+ï»¿#include "UIButtonComponent.h"
+#include "SceneSound.h"
 
 #include "GameObject.h"
 #include "UIRectComponent.h"
@@ -36,7 +37,7 @@ void UIButtonComponent::Update(
 	uint64_t delta)
 {
 
-	// –³Œøó‘Ô‚Å‚ÍMouse“ü—Í‚ğˆ—‚µ‚È‚¢B
+	// ç„¡åŠ¹çŠ¶æ…‹ã§ã¯Mouseå…¥åŠ›ã‚’å‡¦ç†ã—ãªã„ã€‚
 	if (!m_Enabled)
 	{
 		m_Clicked =
@@ -68,7 +69,7 @@ void UIButtonComponent::Update(
 		return;
 	}
 
-	// Click‚Í1Frame‚¾‚¯true‚É‚·‚éB
+	// Clickã¯1Frameã ã‘trueã«ã™ã‚‹ã€‚
 	m_Clicked =
 		false;
 
@@ -88,6 +89,7 @@ void UIButtonComponent::Update(
 			mousePosition.y)
 	};
 
+	const bool entered = m_State == UIButtonState::Normal;
 	const bool hovered =
 		rect->Contains(
 			mouse);
@@ -137,13 +139,15 @@ void UIButtonComponent::Update(
 	if (INPUT_MANAGER.IsMouseReleased(
 		MouseButton::Left))
 	{
-		// Buttonã‚Å‰Ÿ‚µn‚ßA
-		// Buttonã‚Å—£‚µ‚½ê‡‚Ì‚İClick¬—§B
+		// Buttonä¸Šã§æŠ¼ã—å§‹ã‚ã€
+		// Buttonä¸Šã§é›¢ã—ãŸå ´åˆã®ã¿Clickæˆç«‹ã€‚
 		if (m_PressedInside &&
 			hovered)
 		{
 			m_Clicked =
 				true;
+			if (m_SoundEnabled)
+				SceneSound::Play(SceneSound::UiClick);
 		}
 
 		m_PressedInside =
@@ -156,6 +160,8 @@ void UIButtonComponent::Update(
 
 	if (hovered)
 	{
+		if (m_SoundEnabled && entered && !m_Clicked)
+			SceneSound::Play(SceneSound::UiHover, 0.20f);
 		m_State =
 			UIButtonState::Hovered;
 	}

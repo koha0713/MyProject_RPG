@@ -223,6 +223,7 @@
     <ClInclude Include="SoundData.h" />
     <ClInclude Include="SoundHandle.h" />
     <ClInclude Include="SoundManager.h" />
+    <ClInclude Include="SceneSound.h" />
     <ClInclude Include="SpriteRenderer.h" />
     <ClInclude Include="stb_image.h" />
     <ClInclude Include="TargetingRules.h" />
@@ -519,4 +520,5 @@
           DestinationFolder="$(OutDir)Assets\Textures\Loading" SkipUnchangedFiles="true" />
   </Target>
 </Project>
+
 

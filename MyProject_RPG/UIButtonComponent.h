@@ -1,14 +1,14 @@
-#pragma once
+ï»¿#pragma once
 
 /**
  * @file UIButtonComponent.h
- * @brief Mouse‘€ì‰Â”\‚ÈButton Component
+ * @brief Mouseæ“ä½œå¯èƒ½ãªButton Component
  */
 
 #include "Component.h"
 
  /**
-  * @brief UI Button‚Ìó‘Ô
+  * @brief UI Buttonã®çŠ¶æ…‹
   */
 enum class UIButtonState
 {
@@ -18,7 +18,7 @@ enum class UIButtonState
 };
 
 /**
- * @brief Mouse Button“ü—Í‚ğŠÇ—‚·‚éUI Component
+ * @brief Mouse Buttonå…¥åŠ›ã‚’ç®¡ç†ã™ã‚‹UI Component
  */
 class UIButtonComponent :
 	public Component
@@ -37,7 +37,7 @@ public:
 	void Draw() override {}
 
 	/**
-	 * @brief ‚±‚ÌFrame‚ÅButton‚ªClick‚³‚ê‚½‚©
+	 * @brief ã“ã®Frameã§ButtonãŒClickã•ã‚ŒãŸã‹
 	 */
 	bool IsClicked() const
 	{
@@ -71,15 +71,15 @@ public:
 	}
 
 	/**
-	 * @brief Button“ü—Í‚Ì—LŒø/–³Œø‚ğİ’è‚·‚é
+	 * @brief Buttonå…¥åŠ›ã®æœ‰åŠ¹/ç„¡åŠ¹ã‚’è¨­å®šã™ã‚‹
 	 */
 	void SetEnabled(
 		bool enabled)
 	{
 		m_Enabled = enabled;
 
-		// –³Œø‰»‚³‚ê‚½ê‡‚Í
-		// Button‚Ì“à•”ó‘Ô‚à‰Šú‰»‚·‚éB
+		// ç„¡åŠ¹åŒ–ã•ã‚ŒãŸå ´åˆã¯
+		// Buttonã®å†…éƒ¨çŠ¶æ…‹ã‚‚åˆæœŸåŒ–ã™ã‚‹ã€‚
 		if (!m_Enabled)
 		{
 			m_State =
@@ -93,30 +93,33 @@ public:
 		}
 	}
 
+	void SetSoundEnabled(bool enabled) { m_SoundEnabled = enabled; }
+
 	bool IsEnabled() const
 	{
 		return m_Enabled;
 	}
 
 private:
+	bool m_SoundEnabled = true;
 
 	UIButtonState m_State =
 		UIButtonState::Normal;
 
 	/**
-	 * @brief PressŠJn‚ÉButtonã‚¾‚Á‚½‚©
+	 * @brief Pressé–‹å§‹æ™‚ã«Buttonä¸Šã ã£ãŸã‹
 	 */
 	bool m_PressedInside =
 		false;
 
 	/**
-	 * @brief ‚±‚ÌFrame‚ÅClick¬—§‚µ‚½‚©
+	 * @brief ã“ã®Frameã§Clickæˆç«‹ã—ãŸã‹
 	 */
 	bool m_Clicked =
 		false;
 
 	/**
-	 * @brief Button‚ª“ü—Í‚ğó‚¯•t‚¯‚é‚©
+	 * @brief ButtonãŒå…¥åŠ›ã‚’å—ã‘ä»˜ã‘ã‚‹ã‹
 	 */
 	bool m_Enabled =
 		true;

@@ -1,11 +1,13 @@
 ﻿#pragma once
 
+#include <cstddef>
 #include <future>
 #include <memory>
 #include <string>
 
 #include "IScene.h"
 #include "Texture.h"
+#include "SoundHandle.h"
 
 // 遷移先のロジックは既存Sceneに委譲する。描画・先読み・段階初期化の順序だけを管理する。
 class LoadingScene final : public IScene
@@ -37,6 +39,10 @@ private:
     State m_State = State::FadeIn;
     float m_StateTime = 0.0f;
     float m_AnimationTime = 0.0f;
+    SoundHandle m_LoadingSound{};
+    float m_TipTime = 0.0f;
+    std::size_t m_TipIndex = 0;
     bool m_OpaqueFrameDrawn = false;
     bool m_LoadingFrameDrawn = false;
 };
+

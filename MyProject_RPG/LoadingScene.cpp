@@ -1,8 +1,11 @@
 ﻿#include "LoadingScene.h"
+#include "SceneSound.h"
 
 #include <algorithm>
 #include <chrono>
 #include <cmath>
+#include <random>
+#include <iterator>
 #include <utility>
 
 #include "FontRenderer.h"
@@ -16,6 +19,28 @@
 
 namespace
 {
+    constexpr float TipIntervalSeconds = 3.0f;
+    constexpr float LoadingVolume = 0.16f;
+    constexpr const wchar_t* Tips[] = {
+        L"TIPS: 宿屋に泊まるとHPとMPが回復する。",
+        L"TIPS: 討伐で得た素材はギルドで売却できる。",
+        L"TIPS: 市場の道具屋で回復薬を売買できる。",
+        L"TIPS: 依頼を達成したらギルドの報告所へ。",
+        L"TIPS: 施設の前で同じアイコンを押すと入れる。",
+        L"TIPS: APを残したままでもターンを終了できる。",
+    };
+
+    std::size_t PickTip(std::size_t previous = std::size(Tips))
+    {
+        static std::mt19937 random(std::random_device{}());
+        if (previous >= std::size(Tips))
+            return std::uniform_int_distribution<std::size_t>(0, std::size(Tips) - 1)(random);
+
+        // 前と同じ文章を候補から除き、切り替わりが分かるようにする。
+        const auto index = std::uniform_int_distribution<std::size_t>(0, std::size(Tips) - 2)(random);
+        return index < previous ? index : index + 1;
+    }
+
     constexpr float FadeInSeconds = 0.22f;
     constexpr float FadeOutSeconds = 0.25f;
     constexpr float MinimumAnimatedSeconds = 0.55f;
@@ -34,6 +59,9 @@ LoadingScene::LoadingScene(std::string destination, std::unique_ptr<IScene> prev
 
 void LoadingScene::Initialize()
 {
+    m_TipIndex = PickTip();
+    if (!m_Previous)
+        m_LoadingSound = SceneSound::Play(SceneSound::LoadingLoop, LoadingVolume, true);
     m_Background = RESOURCE_MANAGER.LoadTexture("Assets/Textures/Loading/Loading_Common.png");
     m_Party = RESOURCE_MANAGER.LoadTexture("Assets/Textures/Loading/LoadingParty.png");
     if (m_Party && (m_Party->GetWidth() == 0 || m_Party->GetHeight() == 0 ||
@@ -59,6 +87,8 @@ void LoadingScene::Initialize()
 
 void LoadingScene::Finalize()
 {
+    if (m_LoadingSound.IsValid())
+        SOUND_MANAGER.Stop(m_LoadingSound);
     // 終了時もSceneやD3D Deviceを破棄する前に先読みの完了を待つ。
     m_StopPreload.store(true);
     if (m_Preload.valid())
@@ -78,7 +108,15 @@ void LoadingScene::Update(uint64_t delta)
     const float seconds = (std::min)(static_cast<float>(delta) / 1'000'000.0f, 0.05f);
     m_StateTime += seconds;
     if (m_State != State::LeavingPrevious)
+    {
         m_AnimationTime += seconds;
+        m_TipTime += static_cast<float>(delta) / 1'000'000.0f;
+        if (m_TipTime >= TipIntervalSeconds)
+        {
+            m_TipTime = std::fmod(m_TipTime, TipIntervalSeconds);
+            m_TipIndex = PickTip(m_TipIndex);
+        }
+    }
 
     switch (m_State)
     {
@@ -87,6 +125,8 @@ void LoadingScene::Update(uint64_t delta)
         {
             m_Previous->Finalize();
             m_Previous.reset();
+            // 出発元の音が終わってから環境音を開始する。
+            m_LoadingSound = SceneSound::Play(SceneSound::LoadingLoop, LoadingVolume, true);
             m_State = State::FadeIn;
             m_StateTime = 0.0f;
             m_OpaqueFrameDrawn = false;
@@ -140,6 +180,7 @@ void LoadingScene::Update(uint64_t delta)
             if (m_InitComplete && m_AnimationTime >= MinimumAnimatedSeconds)
             {
                 m_InitSteps = {};
+                SceneSound::Play(SceneSound::LoadingComplete, 0.45f);
                 m_State = State::FadeOut;
                 m_StateTime = 0.0f;
             }
@@ -150,6 +191,9 @@ void LoadingScene::Update(uint64_t delta)
         }
         break;
     case State::FadeOut:
+        if (m_LoadingSound.IsValid())
+            SOUND_MANAGER.SetVolume(m_LoadingSound,
+                LoadingVolume * (std::max)(0.0f, 1.0f - m_StateTime / FadeOutSeconds));
         if (m_OpaqueFrameDrawn)
         {
             // ActivateSceneがこのLoadingSceneを破棄する。以後メンバーへアクセスしない。
@@ -257,7 +301,7 @@ void LoadingScene::Draw(uint64_t delta)
         FontRenderer::DrawText(L"LOADING...", 24.0f * scale,
             at(565.0f, 552.0f), Vector2(200.0f * scale, 38.0f * scale), ink);
     const wchar_t* tip = m_State == State::Failed ? L"移動できませんでした。Escで戻る" :
-        L"TIPS: 宿屋に泊まるとHPとMPが回復する。";
+        Tips[m_TipIndex];
     FontRenderer::DrawText(tip, 17.0f * scale,
         at(482.0f, 631.0f), Vector2(400.0f * scale, 28.0f * scale), ink);
     FontRenderer::End();
@@ -272,3 +316,4 @@ void LoadingScene::Draw(uint64_t delta)
         m_OpaqueFrameDrawn = m_StateTime >= FadeOutSeconds;
     }
 }
+
